@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cup Tracker mockups</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#F2F3EF;--surface:#fff;--surface-2:#E8EAE4;--ink:#1A1E1C;--muted:#5C6560;--line:#D3D8D1;--accent:#1D6A55;
+--tea:#2F9A5E;--po:#D2453B;--esp:#3B6FD4;--none:#B9BFB9;
+--f-display:"Bricolage Grotesque",system-ui,sans-serif;--f-body:"IBM Plex Sans",system-ui,sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.45 var(--f-body)}
+header{display:flex;align-items:baseline;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+header b{font:800 21px var(--f-display);letter-spacing:-.02em}header span{font-size:13px;letter-spacing:.12em;color:var(--muted)}
+main{padding:14px 18px 96px}
+h1{font:800 28px/1.1 var(--f-display);letter-spacing:-.02em;margin:4px 0 12px}
+.seg{display:flex;background:var(--surface-2);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;padding:8px 0;border-radius:9px;font:600 15px var(--f-body);color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.big{font:800 34px/1 var(--f-display);letter-spacing:-.02em}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:2px 0 10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:5px}
+.dot{border-radius:50%;aspect-ratio:1;width:100%}
+.dot.none{border:1.5px solid var(--none);background:transparent}
+.dot.today{outline:2px solid var(--ink);outline-offset:2px}
+.dot.future{border:1.5px dashed #DDE1DC}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--surface);border-top:1px solid var(--line);padding:8px 0 18px}
+nav div{flex:1;text-align:center;font-size:11px;color:var(--muted)}nav div.on{color:var(--accent);font-weight:600}
+nav div:before{content:"";display:block;width:20px;height:20px;margin:0 auto 3px;border-radius:6px;background:currentColor;opacity:.35}
+.pill{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:9px 12px;font-weight:600;font-size:14px}
+.pill i{width:14px;height:14px;border-radius:50%}
+.pill.on{border-color:currentColor}
+.row{display:flex;gap:8px}
+.tag{display:inline-block;font:600 11px var(--f-body);letter-spacing:.06em;color:var(--muted);background:var(--surface-2);border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:3px}
+</style>
+<body>
+<div id="app"></div>
+<script>
+const V=new URLSearchParams(location.search).get('v')||'a';
+const RANGE=+(new URLSearchParams(location.search).get('r')||30);
+const C={tea:'var(--tea)',po:'var(--po)',esp:'var(--esp)'};
+// deterministic fake data, 360 days, today = Dec 7 2026
+let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+const today=new Date(2026,11,7);const days=[];
+for(let i=359;i>=0;i--){const d=new Date(today);d.setDate(d.getDate()-i);const k=[];
+ const r=rnd();if(i<=5&&i>=1){if(rnd()<.6)k.push('tea')}else{if(r<.55)k.push('esp');if(rnd()<.35)k.push('po');if(rnd()<.25)k.push('tea')}
+ if(i===0)k.length=0,k.push('tea');days.push({d,k})}
+function fill(k){if(!k.length)return null;if(k.length===1)return C[k[0]];
+ const st=100/k.length;return 'conic-gradient('+k.map((x,i)=>`${C[x]} ${i*st}% ${(i+1)*st}%`).join(',')+')'}
+function dot(day,extra=''){const f=fill(day.k);const t=+day.d===+today?' today':'';
+ return f?`<div class="dot${t}" style="background:${f};${extra}"></div>`:`<div class="dot none${t}" style="${extra}"></div>`}
+const coffee=x=>x.k.includes('po')||x.k.includes('esp');
+let cur=0;for(let i=days.length-1;i>=0&&!coffee(days[i]);i--)cur++;
+let best=0,run=0;for(const x of days){run=coffee(x)?0:run+1;best=Math.max(best,run)}
+const win=days.slice(-RANGE);const cnt=t=>win.filter(x=>x.k.includes(t)).length;
+const seg=`<div class="seg">${[30,60,90,360].map(n=>`<button class="${n===RANGE?'on':''}">${n} d</button>`).join('')}</div>`;
+const legend=`<div class="legend"><span><i style="background:var(--esp)"></i>Espresso</span><span><i style="background:var(--po)"></i>Pour-over</span><span><i style="background:var(--tea)"></i>Tea</span><span><i style="border:1.5px solid var(--none)"></i>None</span></div>`;
+const nav=`<nav><div>Brew</div><div>Beans</div><div>History</div><div>Tracker</div><div class="on">Cups</div><div>Settings</div></nav>`;
+const head=`<header><b>Dial-In</b><span>COFFEE LOG</span></header>`;
+const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+let html='';
+
+if(V==='a'){ // Calendar months + today logger
+ const months=[];for(const x of win){const key=x.d.getFullYear()*12+x.d.getMonth();let m=months.find(m=>m.key===key);if(!m)months.push(m={key,d:x.d,list:[]});m.list.push(x)}
+ const cal=months.reverse().map(m=>{const first=new Date(m.d.getFullYear(),m.d.getMonth(),1);const lead=first.getDay();
+  const dim=new Date(m.d.getFullYear(),m.d.getMonth()+1,0).getDate();let cells='';
+  for(let i=0;i<lead;i++)cells+='<div></div>';
+  for(let dd=1;dd<=dim;dd++){const x=m.list.find(x=>x.d.getDate()===dd);const date=new Date(m.d.getFullYear(),m.d.getMonth(),dd);
+   cells+=`<div style="text-align:center"><div style="width:30px;margin:0 auto">${x?dot(x):date>today?'<div class="dot future"></div>':'<div class="dot none" style="opacity:.3"></div>'}</div><div class="mono" style="font-size:10px;color:var(--muted);margin-top:2px">${dd}</div></div>`}
+  return `<div class="card"><div style="font:600 17px var(--f-display);margin-bottom:8px">${M[m.d.getMonth()]} ${m.d.getFullYear()}</div>
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px 0;font-size:11px;color:var(--muted);text-align:center;margin-bottom:4px">${'SMTWTFS'.split('').map(c=>`<div>${c}</div>`).join('')}</div>
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px 0">${cells}</div></div>`}).join('');
+ html=`${head}<main><h1>Cups</h1>
+ <div class="card"><div class="lbl" style="margin-bottom:8px">Today · Mon Dec 7</div>
+ <div class="row"><div class="pill" style="color:var(--esp)"><i style="background:var(--esp)"></i><span style="color:var(--ink)">Espresso</span></div>
+ <div class="pill" style="color:var(--po)"><i style="background:var(--po)"></i><span style="color:var(--ink)">Pour-over</span></div>
+ <div class="pill on" style="color:var(--tea)"><i style="background:var(--tea)"></i><span style="color:var(--ink)">Tea ✓</span></div></div></div>
+ <div class="card" style="display:flex;justify-content:space-between;align-items:center">
+  <div><div class="lbl">Coffee-free streak</div><div class="big">${cur} days</div><div style="color:var(--muted);font-size:13px">Tea doesn't break it · best ${best}</div></div>
+  <div style="font-size:40px">☕︎</div></div>
+ ${seg}${legend}${cal}</main>${nav}`;
+}
+
+if(V==='b'){ // Habit rows: one row per drink
+ const n=Math.min(RANGE,30);const show=days.slice(-n);
+ const cols=`grid-template-columns:86px repeat(${n},1fr)`;
+ const row=(name,col,test)=>`<div style="display:grid;${cols};gap:3px;align-items:center;margin-bottom:8px"><div style="font-weight:600;font-size:13px">${name}</div>${show.map(x=>{const on=test(x);return on?`<div class="dot" style="background:${col}"></div>`:`<div class="dot none" style="border-width:1px"></div>`}).join('')}</div>`;
+ const big=(lab,val,sub,col)=>`<div class="card" style="flex:1;padding:12px;margin:0"><div class="lbl" style="font-size:11px">${lab}</div><div class="big" style="font-size:28px;color:${col||'inherit'}">${val}</div><div style="font-size:12px;color:var(--muted)">${sub}</div></div>`;
+ html=`${head}<main><h1>Cups</h1>
+ <div class="row" style="margin-bottom:12px">${big('No-coffee streak',cur+' d','best '+best+' d','var(--accent)')}${big('Coffee days',win.filter(coffee).length,'of '+RANGE)}</div>
+ ${seg}
+ <div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:10px"><div style="font:600 17px var(--f-display)">Last ${n} days</div><div class="mono" style="font-size:12px;color:var(--muted)">Nov 8 – Dec 7</div></div>
+ ${row('Espresso','var(--esp)',x=>x.k.includes('esp'))}
+ ${row('Pour-over','var(--po)',x=>x.k.includes('po'))}
+ ${row('Tea','var(--tea)',x=>x.k.includes('tea'))}
+ <div style="border-top:1px solid var(--line);margin:10px 0 8px"></div>
+ ${row('Any coffee','var(--ink)',coffee)}
+ </div>
+ <div class="card"><div class="lbl" style="margin-bottom:8px">Totals · ${RANGE} d</div>
+ ${[['Espresso','esp'],['Pour-over','po'],['Tea','tea']].map(([n,k])=>`<div style="display:flex;align-items:center;gap:10px;margin:6px 0"><div style="width:80px;font-size:14px">${n}</div><div style="flex:1;height:10px;background:var(--surface-2);border-radius:5px"><div style="width:${cnt(k)/RANGE*100}%;height:100%;background:${C[k]};border-radius:5px"></div></div><div class="mono" style="width:30px;text-align:right">${cnt(k)}</div></div>`).join('')}</div>
+ <div style="text-align:center;color:var(--muted);font-size:13px">Tap any dot to toggle that drink for that day</div>
+ </main>${nav}`;
+}
+
+if(V==='c'){ // Contribution grid, weeks as columns
+ const lead=win[0].d.getDay();const cells=[];for(let i=0;i<lead;i++)cells.push('<div></div>');
+ win.forEach(x=>cells.push(dot(x)));
+ const weeks=Math.ceil(cells.length/7);
+ html=`${head}<main><h1>Cups</h1>
+ <div class="card" style="background:var(--accent);color:#fff;border:0">
+  <div class="lbl" style="color:#cfe6dc">Days without coffee</div>
+  <div style="display:flex;align-items:baseline;gap:10px"><div class="big" style="font-size:56px">${cur}</div><div>in a row · best ${best}</div></div>
+  <div style="font-size:13px;color:#cfe6dc">Tea days count as coffee-free</div></div>
+ ${seg}
+ <div class="card">${legend}
+ <div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);grid-template-columns:repeat(${weeks},1fr);gap:${RANGE>90?2:5}px">${cells.join('')}</div>
+ <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px" class="mono"><span>${M[win[0].d.getMonth()]} ${win[0].d.getDate()}</span><span>Today</span></div></div>
+ <div class="row" style="margin-bottom:12px">${[['Espresso','esp'],['Pour-over','po'],['Tea','tea']].map(([n,k])=>`<div class="card" style="flex:1;margin:0;padding:10px 12px"><div class="lbl" style="font-size:11px;color:${C[k]}">${n}</div><div class="big" style="font-size:26px">${cnt(k)}</div><div style="font-size:12px;color:var(--muted)">days</div></div>`).join('')}</div>
+ <div class="card" style="border-style:dashed;text-align:center"><b>+ Log today</b><div style="font-size:13px;color:var(--muted)">or tap any past day to edit it</div></div>
+ </main>${nav}`;
+}
+document.getElementById('app').innerHTML=html;
+if(new URLSearchParams(location.search).get('shot'))document.querySelector('nav').style.position='static';
+</script>
+</body></html>
