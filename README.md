@@ -13,6 +13,7 @@ A personal, mobile-first web app for logging espresso and pour-over brews and ge
 - **Beans:** roast, started and finished dates, brew history, best recipe, rating trend.
 - **History:** filter by method and bean; edit or delete brews.
 - **Tracker:** brews and coffee over time, espresso vs pour-over split, beans used vs coffee made, per-bean bag usage.
+- **Cups:** a standalone habit-style log of espresso (blue), pour-over (red) and tea (green). Buttons add drinks to today; tap any past day in the 30/60-day calendar to edit it. 90/360 days show a dot grid. Tracks the current and best streak of days without espresso or pour-over (tea and today count as coffee-free). Its data is separate from brews and is included in export/import.
 - **Settings:** grinders (step size and direction), brewers, °F/°C, default recipes, export/import.
 
 ## Editing the tuning rules

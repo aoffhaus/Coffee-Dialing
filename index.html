@@ -34,6 +34,11 @@
   /* Chart series (validated: CVD ΔE ≥ 15 in both themes) */
   --c-esp: #0F7D5B;
   --c-po: #4C74C9;
+  /* Cups page drink colors (separate from the Tracker series) */
+  --cup-esp: #3B6FD4;
+  --cup-po: #D2453B;
+  --cup-tea: #2F9A5E;
+  --cup-none: #AEB5AF;
   --on-series: #FFFFFF;
 
   --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
@@ -51,6 +56,7 @@
     --warn: #F0A35E; --warn-soft: #3A2715; --danger: #F07A6E; --danger-soft: #3D1D1A; --hl: #4A4116;
     --shadow: 0 10px 30px rgba(0, 0, 0, .5);
     --c-esp: #2FA27A; --c-po: #6688D8; --on-series: #0B1512;
+    --cup-esp: #6E98F0; --cup-po: #EF6E63; --cup-tea: #4FC283; --cup-none: #59615C;
     color-scheme: dark;
   }
 }
@@ -62,6 +68,7 @@
   --warn: #F0A35E; --warn-soft: #3A2715; --danger: #F07A6E; --danger-soft: #3D1D1A; --hl: #4A4116;
   --shadow: 0 10px 30px rgba(0, 0, 0, .5);
   --c-esp: #2FA27A; --c-po: #6688D8; --on-series: #0B1512;
+    --cup-esp: #6E98F0; --cup-po: #EF6E63; --cup-tea: #4FC283; --cup-none: #59615C;
   color-scheme: dark;
 }
 
@@ -111,13 +118,49 @@ main > .wrap { padding-block: 16px calc(100px + env(safe-area-inset-bottom, 0px)
   padding-left: max(8px, env(safe-area-inset-left, 0px));
   padding-right: max(8px, env(safe-area-inset-right, 0px));
 }
-.tabbar-inner { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tabbar-inner { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .tab {
   min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   background: none; border: 0; color: var(--muted); font-size: 11.5px; font-weight: 500; padding: 0 2px;
 }
 .tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tab[aria-current="page"] { color: var(--accent); font-weight: 600; }
+
+/* ---------- Cups (standalone drink tracker) ---------- */
+.cup-today { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cup-btn {
+  --c: var(--cup-none);
+  min-height: 56px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  font-weight: 600; font-size: 14px; padding: 6px 4px;
+}
+.cup-btn i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); display: block; }
+.cup-btn[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--surface)); }
+.cup-btn[aria-pressed="true"] i { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); }
+.cup-btn .cup-state { font-size: 11px; font-weight: 500; color: var(--muted); }
+.cup-esp { --c: var(--cup-esp); } .cup-po { --c: var(--cup-po); } .cup-tea { --c: var(--cup-tea); }
+.cup-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.cup-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cup-dot { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; }
+.cup-dot.none { border: 1.5px solid var(--cup-none); }
+.cup-dot.future { border: 1.5px dashed var(--line); }
+.cup-legend .cup-dot { width: 12px; }
+.cup-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px 2px; text-align: center; }
+.cup-cal .dow { font-size: 11px; font-weight: 600; color: var(--muted); padding-bottom: 2px; }
+.cup-day {
+  background: none; border: 0; padding: 2px 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-family: var(--f-mono); font-size: 10.5px; color: var(--muted); min-height: 44px; border-radius: 10px;
+}
+.cup-day .cup-dot { width: min(32px, 100%); }
+.cup-day:disabled { cursor: default; }
+.cup-day.out { opacity: .45; }
+.cup-day.is-today .cup-dot { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cup-day.is-today { color: var(--ink); font-weight: 600; }
+.cup-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); }
+.cup-grid .cup-dot.is-today { outline: 2px solid var(--ink); outline-offset: 1px; }
+.cup-grid-foot { display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+.tiles.tiles-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile-val.good { color: var(--accent); }
 
 /* ---------- Generic building blocks ---------- */
 .stack { display: flex; flex-direction: column; gap: 16px; }
@@ -416,6 +459,10 @@ select {
     <button class="tab" type="button" data-tab="tracker">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg>
       Tracker
+    </button>
+    <button class="tab" type="button" data-tab="cups">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="6.5" r="2.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+      Cups
     </button>
     <button class="tab" type="button" data-tab="settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h3M11 17h9"/><circle cx="16" cy="7" r="2.3"/><circle cx="9" cy="17" r="2.3"/></svg>
@@ -825,7 +872,7 @@ const DEFAULT_SETTINGS = {
   lastMethod: 'espresso',
   lastGrinderId: null
 };
-const state = { beans: [], grinders: [], brewers: [], brews: [], settings: clone(DEFAULT_SETTINGS) };
+const state = { beans: [], grinders: [], brewers: [], brews: [], settings: clone(DEFAULT_SETTINGS), cups: { start: null, days: {} } };
 
 const ui = {
   tab: 'brew',
@@ -836,6 +883,7 @@ const ui = {
   expandedBrewId: null,
   hf: { method: 'all', beanId: 'all' },
   tr: { range: '12w', measure: 'beans', metric: 'amount', showTable: false },
+  cupsRange: 30,
   trData: null,
   importMode: 'merge',
   sheet: null,
@@ -1234,7 +1282,7 @@ function BrewRow(b, opts = {}) {
 /* =====================================================================
    6. VIEWS
    ===================================================================== */
-const VIEWS = { brew: viewBrew, beans: viewBeans, history: viewHistory, tracker: viewTracker, settings: viewSettings };
+const VIEWS = { brew: viewBrew, beans: viewBeans, history: viewHistory, tracker: viewTracker, cups: viewCups, settings: viewSettings };
 
 function render() {
   const main = document.getElementById('view');
@@ -2177,11 +2225,193 @@ async function deleteEquipment(kind, item) {
   render();
 }
 
+/* ---------- Cups (standalone drink tracker) ----------
+   Its own data (state.cups), saved under the 'cups' key. Brews logged on
+   the Brew page never show up here, and nothing here feeds the Tracker.
+   state.cups.days maps 'YYYY-MM-DD' -> ['espresso' | 'pourover' | 'tea'].
+   A day with no espresso or pour-over is coffee-free (tea doesn't count),
+   and that includes today and days with nothing logged. */
+const CUP_TYPES = [
+  { key: 'espresso', label: 'Espresso', cls: 'cup-esp', color: 'var(--cup-esp)' },
+  { key: 'pourover', label: 'Pour-over', cls: 'cup-po', color: 'var(--cup-po)' },
+  { key: 'tea', label: 'Tea', cls: 'cup-tea', color: 'var(--cup-tea)' }
+];
+const CUP_RANGES = [30, 60, 90, 360];
+
+function parseDay(key) { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function cupsOn(key) { return state.cups.days[key] || []; }
+function isCoffeeDay(key) { const k = cupsOn(key); return k.includes('espresso') || k.includes('pourover'); }
+function cupFill(kinds) {
+  const list = CUP_TYPES.filter((t) => kinds.includes(t.key));
+  if (!list.length) return null;
+  if (list.length === 1) return list[0].color;
+  const st = 100 / list.length;
+  return 'conic-gradient(' + list.map((t, i) => `${t.color} ${(i * st).toFixed(2)}% ${((i + 1) * st).toFixed(2)}%`).join(', ') + ')';
+}
+function cupDot(key, extraCls = '') {
+  const f = cupFill(cupsOn(key));
+  return h('span', { class: 'cup-dot ' + (f ? '' : 'none ') + extraCls, style: f ? `background:${f}` : null });
+}
+function cupDayLabel(key) {
+  return parseDay(key).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+}
+function cupsSummary(kinds) {
+  if (!kinds.length) return 'No drinks, so a coffee-free day';
+  const names = CUP_TYPES.filter((t) => kinds.includes(t.key)).map((t) => t.label);
+  return names.join(' + ');
+}
+
+/** The streak starts counting on the first day the page was opened, or the earliest day logged. */
+function cupsStartKey() {
+  let start = state.cups.start || localDateStr();
+  for (const k of Object.keys(state.cups.days)) if (cupsOn(k).length && k < start) start = k;
+  return start;
+}
+function cupStreaks() {
+  const today = parseDay(localDateStr());
+  const start = parseDay(cupsStartKey());
+  let best = 0, bestEnd = null, run = 0;
+  for (let d = new Date(start); d <= today; d = addDays(d, 1)) {
+    const key = localDateStr(d);
+    run = isCoffeeDay(key) ? 0 : run + 1;
+    if (run > best) { best = run; bestEnd = key; }
+  }
+  return { current: run, best, bestEnd, bestStart: bestEnd ? localDateStr(addDays(parseDay(bestEnd), 1 - best)) : null };
+}
+
+async function toggleCup(key, kind) {
+  const cur = new Set(cupsOn(key));
+  if (cur.has(kind)) cur.delete(kind); else cur.add(kind);
+  const list = CUP_TYPES.map((t) => t.key).filter((k) => cur.has(k));
+  if (list.length) state.cups.days[key] = list; else delete state.cups.days[key];
+  await persist('cups');
+}
+
+function CupButtons(key, onChange) {
+  const wrap = h('div', { class: 'cup-today', role: 'group', 'aria-label': 'Drinks for ' + cupDayLabel(key) });
+  const sync = () => wrap.querySelectorAll('.cup-btn').forEach((b) => {
+    const on = cupsOn(key).includes(b.dataset.kind);
+    b.setAttribute('aria-pressed', String(on));
+    b.querySelector('.cup-state').textContent = on ? 'Added ✓' : 'Tap to add';
+  });
+  for (const t of CUP_TYPES) {
+    wrap.append(h('button', {
+      type: 'button', class: 'cup-btn ' + t.cls, 'data-kind': t.key,
+      onclick: async () => { await toggleCup(key, t.key); sync(); if (onChange) onChange(); }
+    }, h('i'), t.label, h('span', { class: 'cup-state' })));
+  }
+  sync();
+  return wrap;
+}
+
+function editCupDay(key) {
+  const summary = h('p', { class: 'note' }, cupsSummary(cupsOn(key)));
+  const refresh = () => { summary.textContent = cupsSummary(cupsOn(key)); render(); };
+  openSheet(cupDayLabel(key),
+    h('div', { class: 'stack', style: 'gap:12px' },
+      h('p', { class: 'note' }, 'Tap a drink to add or remove it for this day.'),
+      CupButtons(key, refresh),
+      summary),
+    [
+      h('button', { class: 'btn btn-ghost', type: 'button', onclick: async () => {
+        delete state.cups.days[key]; await persist('cups'); closeSheet(); render();
+      } }, 'Clear day'),
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: () => closeSheet() }, 'Done')
+    ]);
+}
+
+function cupCalendar(fromKey, todayKey) {
+  // Whole months that overlap the range, newest first. Every past day is tappable.
+  const from = parseDay(fromKey), today = parseDay(todayKey);
+  const months = [];
+  for (let m = new Date(today.getFullYear(), today.getMonth(), 1); m >= new Date(from.getFullYear(), from.getMonth(), 1); m = new Date(m.getFullYear(), m.getMonth() - 1, 1)) months.push(m);
+  return months.map((m) => {
+    const cells = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((c) => h('span', { class: 'dow', 'aria-hidden': 'true' }, c));
+    for (let i = 0; i < m.getDay(); i++) cells.push(h('span'));
+    const dim = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+    for (let dd = 1; dd <= dim; dd++) {
+      const d = new Date(m.getFullYear(), m.getMonth(), dd);
+      const key = localDateStr(d);
+      const future = d > today;
+      const isToday = key === todayKey;
+      cells.push(h('button', {
+        type: 'button', disabled: future,
+        class: 'cup-day' + (isToday ? ' is-today' : '') + (!future && d < from ? ' out' : ''),
+        'aria-label': future ? `${cupDayLabel(key)}, upcoming` : `${cupDayLabel(key)}: ${cupsSummary(cupsOn(key))}. Edit`,
+        onclick: future ? null : () => editCupDay(key)
+      }, future ? h('span', { class: 'cup-dot future' }) : cupDot(key), String(dd)));
+    }
+    return h('section', { class: 'card' },
+      h('h2', { class: 'sec-title' }, m.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })),
+      h('div', { class: 'cup-cal' }, cells));
+  });
+}
+
+function cupGrid(fromKey, todayKey, range) {
+  // One column per week (Sunday on top), one dot per day. Read-only overview.
+  const from = parseDay(fromKey);
+  const cells = [];
+  for (let i = 0; i < from.getDay(); i++) cells.push(h('span'));
+  for (let i = 0; i < range; i++) {
+    const key = localDateStr(addDays(from, i));
+    const dot = cupDot(key, key === todayKey ? 'is-today' : '');
+    dot.title = `${cupDayLabel(key)}: ${cupsSummary(cupsOn(key))}`;
+    cells.push(dot);
+  }
+  const weeks = Math.ceil(cells.length / 7);
+  const gap = range > 90 ? 2 : 5;
+  return h('section', { class: 'card' },
+    h('div', { class: 'cup-grid', role: 'img', 'aria-label': `Drinks over the last ${range} days`,
+      style: `grid-template-columns: repeat(${weeks}, minmax(0, 1fr)); gap: ${gap}px` }, cells),
+    h('div', { class: 'cup-grid-foot' },
+      h('span', {}, from.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })), h('span', {}, 'Today')),
+    h('p', { class: 'note' }, 'Switch to 30 or 60 days to edit a past day.'));
+}
+
+function viewCups() {
+  const todayKey = localDateStr();
+  if (!state.cups.start) { state.cups.start = todayKey; persist('cups'); }
+  const range = ui.cupsRange;
+  const fromKey = localDateStr(addDays(parseDay(todayKey), 1 - range));
+  const { current, best, bestStart, bestEnd } = cupStreaks();
+  const dayWord = (n) => n === 1 ? 'day' : 'days';
+  const shortDate = (k) => parseDay(k).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+  const keys = []; for (let i = 0; i < range; i++) keys.push(localDateStr(addDays(parseDay(fromKey), i)));
+  const count = (kind) => keys.filter((k) => cupsOn(k).includes(kind)).length;
+  const coffeeFree = keys.filter((k) => !isCoffeeDay(k)).length;
+
+  return h('div', { class: 'stack' },
+    h('h1', { class: 'page-title' }, 'Cups'),
+    h('section', { class: 'card' },
+      h('span', { class: 'lbl' }, 'Today · ' + cupDayLabel(todayKey)),
+      CupButtons(todayKey, render)),
+    h('div', { class: 'tiles tiles-2' },
+      h('div', { class: 'tile' }, h('span', { class: 'lbl' }, 'No-coffee streak'),
+        h('span', { class: 'tile-val good' }, `${current} ${dayWord(current)}`),
+        h('span', { class: 'tile-sub' }, 'Tea doesn’t break it')),
+      h('div', { class: 'tile' }, h('span', { class: 'lbl' }, 'Best streak'),
+        h('span', { class: 'tile-val' }, `${best} ${dayWord(best)}`),
+        h('span', { class: 'tile-sub' }, best ? (bestStart === bestEnd ? shortDate(bestEnd) : `${shortDate(bestStart)} – ${shortDate(bestEnd)}`) : 'No coffee-free days yet'))),
+    Seg(CUP_RANGES.map((n) => ({ value: n, label: `${n} d` })), range, (v) => { ui.cupsRange = v; render(); }, { label: 'Time range' }),
+    h('div', { class: 'cup-legend' },
+      CUP_TYPES.map((t) => h('span', {}, h('span', { class: 'cup-dot', style: `background:${t.color}` }), t.label)),
+      h('span', {}, h('span', { class: 'cup-dot none' }), 'No drinks')),
+    range <= 60 ? cupCalendar(fromKey, todayKey) : cupGrid(fromKey, todayKey, range),
+    h('div', { class: 'tiles' },
+      CUP_TYPES.map((t) => h('div', { class: 'tile' },
+        h('span', { class: 'lbl', style: `color:${t.color}` }, t.label),
+        h('span', { class: 'tile-val' }, String(count(t.key))),
+        h('span', { class: 'tile-sub' }, `days of ${range}`)))),
+    h('p', { class: 'note' }, `${coffeeFree} of the last ${range} days were coffee-free. This page keeps its own log: brews from the Brew page aren’t counted here.`));
+}
+
 /* ---------- Export / import ---------- */
 function exportPayload() {
   return JSON.stringify({
     app: 'coffee-dial-in', version: 1, exportedAt: new Date().toISOString(),
-    beans: state.beans, grinders: state.grinders, brewers: state.brewers, brews: state.brews, settings: state.settings
+    beans: state.beans, grinders: state.grinders, brewers: state.brewers, brews: state.brews, settings: state.settings, cups: state.cups
   }, null, 2);
 }
 function exportDownload() {
@@ -2227,7 +2457,8 @@ async function doImport() {
   let data;
   try { data = JSON.parse(txt); } catch (e) { toast('That text is not valid JSON.', 'warn'); return; }
   const kinds = ['beans', 'grinders', 'brewers', 'brews'];
-  if (!data || typeof data !== 'object' || !kinds.some((k) => Array.isArray(data[k]))) {
+  const hasCups = !!(data && data.cups && typeof data.cups.days === 'object');
+  if (!data || typeof data !== 'object' || (!kinds.some((k) => Array.isArray(data[k])) && !hasCups)) {
     toast('No beans, brews or equipment found in that JSON.', 'warn');
     return;
   }
@@ -2237,6 +2468,7 @@ async function doImport() {
     const ok = await confirmDialog(`Replace everything here with the imported data? Your current ${state.beans.length} beans and ${state.brews.length} brews will be deleted.`, 'Replace all');
     if (!ok) return;
     for (const k of kinds) state[k] = clean(k);
+    if (hasCups) state.cups = cleanCups(data.cups);
     state.settings = mergeSettings(data.settings);
     state.settings.onboarded = true;
     msg = `Replaced with ${state.beans.length} beans and ${state.brews.length} brews.`;
@@ -2246,15 +2478,37 @@ async function doImport() {
       const r = mergeList(state[k], clean(k));
       state[k] = r.list; added += r.added; updated += r.updated;
     }
+    if (hasCups) {
+      const inc = cleanCups(data.cups);
+      for (const [day, list] of Object.entries(inc.days)) {
+        const merged = new Set([...cupsOn(day), ...list]);
+        state.cups.days[day] = CUP_TYPES.map((t) => t.key).filter((k) => merged.has(k));
+      }
+      if (inc.start && (!state.cups.start || inc.start < state.cups.start)) state.cups.start = inc.start;
+    }
     state.settings.onboarded = true;
     msg = `Merged: ${added} added, ${updated} updated.`;
   }
   state.brews.forEach(normalizeBrew);
   ui.draft = null; ui.result = null; ui.editingId = null; ui.beanDetailId = null;
   document.getElementById('imp-text').value = '';
-  await persist(...COLLECTIONS);
+  await persist(...COLLECTIONS, 'cups');
   render();
   toast(msg);
+}
+
+function cleanCups(c) {
+  const out = { start: null, days: {} };
+  if (c && typeof c.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.start)) out.start = c.start;
+  const valid = new Set(CUP_TYPES.map((t) => t.key));
+  if (c && c.days && typeof c.days === 'object') {
+    for (const [day, list] of Object.entries(c.days)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Array.isArray(list)) continue;
+      const l = CUP_TYPES.map((t) => t.key).filter((k) => list.includes(k) && valid.has(k));
+      if (l.length) out.days[day] = l;
+    }
+  }
+  return out;
 }
 
 /* ---------- Example data ---------- */
@@ -2326,6 +2580,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.sheet
     if (k === 'settings') state.settings = mergeSettings(v);
     else if (Array.isArray(v)) state[k] = v;
   }
+  state.cups = cleanCups(await Store.get('cups'));
   state.brews.forEach(normalizeBrew);
   render();
 })();
