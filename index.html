@@ -2,6 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>Coffee Dial-In Tracker</title>
+<meta name="claude:search" content="A mobile coffee log for espresso and pour-over: log each brew's recipe and taste, get the next grind or ratio adjustment, and track beans and usage. A Grind tab measures particle size from photos taken in the app or from imported CSVs, charts size distributions, fits a size curve per grinder and converts grind settings between grinders. Light card layout with a bottom tab bar.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -118,7 +119,7 @@ main > .wrap { padding-block: 16px calc(100px + env(safe-area-inset-bottom, 0px)
   padding-left: max(8px, env(safe-area-inset-left, 0px));
   padding-right: max(8px, env(safe-area-inset-right, 0px));
 }
-.tabbar-inner { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.tabbar-inner { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .tab {
   min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   background: none; border: 0; color: var(--muted); font-size: 11.5px; font-weight: 500; padding: 0 2px;
@@ -430,6 +431,36 @@ select {
 }
 .toast.warn { background: var(--warn); color: var(--surface); }
 .toast.out { opacity: 0; }
+/* ---------- Grind ---------- */
+:root { --c-3: #E0662A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --c-3: #E3793A; } }
+:root[data-theme="dark"] { --c-3: #E3793A; }
+.chart-wrap.cal-chart { min-height: 170px; }
+.c-line { stroke: var(--accent); stroke-width: 2; fill: none; stroke-linejoin: round; }
+.c-pt { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.c-cross { stroke: var(--muted); stroke-width: 1; }
+.ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ln.s1 { stroke: var(--c-esp); }
+.ln.s2 { stroke: var(--c-po); stroke-dasharray: 7 4; }
+.ln.s3 { stroke: var(--c-3); stroke-dasharray: 0.5 4.5; stroke-width: 2.5; }
+.ln-sw { display: inline-flex; flex: none; }
+.cmp-sel { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 8px; }
+.cmp-name { display: inline-flex; align-items: center; gap: 6px; }
+.gr-block { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.gr-block:last-child { border-bottom: 0; padding-bottom: 0; }
+.conv-um { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; padding: 10px 12px; margin-bottom: 4px; border-radius: 10px; background: var(--surface-2); }
+.conv-um-val { font-size: 18px; font-weight: 600; }
+.conv-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.conv-row:last-of-type { border-bottom: 0; }
+.conv-val { font-size: 24px; font-weight: 600; white-space: nowrap; }
+.ck-group { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.ph-stage { display: flex; flex-direction: column; gap: 10px; }
+.ph-canvas { display: block; margin: 0 auto; touch-action: none; border-radius: 10px; background: var(--surface-2); }
+.ph-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: start; }
+.ph-thumb { width: 96px; border-radius: 8px; border: 1px solid var(--line); display: block; }
+details.method summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+details.method p { margin: 0; font-size: 14px; }
+details.method a { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } .toast { transition: none; } }
 </style>
 
@@ -455,6 +486,10 @@ select {
     <button class="tab" type="button" data-tab="history">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
       History
+    </button>
+    <button class="tab" type="button" data-tab="grind">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="6.5" r="1.6"/><circle cx="14.5" cy="15.5" r="4"/><circle cx="6" cy="17" r="1.4"/></svg>
+      Grind
     </button>
     <button class="tab" type="button" data-tab="tracker">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg>
@@ -600,7 +635,7 @@ function h(tag, attrs, ...kids) {
    as one value under its name. IndexedDB first, then localStorage, then
    memory only. Every storage call is wrapped in try/catch.
    ===================================================================== */
-const COLLECTIONS = ['beans', 'grinders', 'brewers', 'brews', 'settings'];
+const COLLECTIONS = ['beans', 'grinders', 'brewers', 'brews', 'checks', 'settings'];
 const DB_NAME = 'coffee-dialin';
 const DB_STORE = 'kv';
 const LS_PREFIX = 'coffee-dialin:';
@@ -872,7 +907,7 @@ const DEFAULT_SETTINGS = {
   lastMethod: 'espresso',
   lastGrinderId: null
 };
-const state = { beans: [], grinders: [], brewers: [], brews: [], settings: clone(DEFAULT_SETTINGS), cups: { start: null, days: {} } };
+const state = { beans: [], grinders: [], brewers: [], brews: [], checks: [], settings: clone(DEFAULT_SETTINGS), cups: { start: null, days: {} } };
 
 const ui = {
   tab: 'brew',
@@ -884,6 +919,7 @@ const ui = {
   hf: { method: 'all', beanId: 'all' },
   tr: { range: '12w', measure: 'beans', metric: 'amount', showTable: false },
   cupsRange: 30,
+  gc: { from: null, setting: null, cmp: ['', '', ''] },
   trData: null,
   importMode: 'merge',
   sheet: null,
@@ -1282,7 +1318,7 @@ function BrewRow(b, opts = {}) {
 /* =====================================================================
    6. VIEWS
    ===================================================================== */
-const VIEWS = { brew: viewBrew, beans: viewBeans, history: viewHistory, tracker: viewTracker, cups: viewCups, settings: viewSettings };
+const VIEWS = { brew: viewBrew, beans: viewBeans, history: viewHistory, grind: viewGrind, tracker: viewTracker, cups: viewCups, settings: viewSettings };
 
 function render() {
   const main = document.getElementById('view');
@@ -1293,6 +1329,7 @@ function render() {
   renderStatus();
   if (ui.tab === 'brew') refreshDerived();
   if (ui.tab === 'tracker') drawTrackerChart();
+  if (ui.tab === 'grind') drawGrindCharts();
   try { localStorage.setItem(LS_PREFIX + 'tab', ui.tab); } catch (e) { /* ignore */ }
 }
 function renderStatus() {
@@ -1409,7 +1446,7 @@ function viewBrew() {
   const grOpts = [{ value: '', label: state.grinders.length ? 'No grinder' : 'No grinders yet' }, ...state.grinders.map((x) => ({ value: x.id, label: x.name }))];
   const brOpts = [{ value: '', label: 'None' }, ...state.brewers.filter((x) => x.type === d.method).map((x) => ({ value: x.id, label: x.name }))];
   out.append(h('div', { class: 'grid2' },
-    Field('Grinder', Select('f-grinder', grOpts, d.grinderId || '', (v) => { d.grinderId = v || null; render(); }, 'Grinder'), 'f-grinder'),
+    Field('Grinder', Select('f-grinder', grOpts, d.grinderId || '', (v) => onDraftGrinderChange(d, v), 'Grinder'), 'f-grinder'),
     Field(d.method === 'espresso' ? 'Machine' : 'Brewer', Select('f-brewer', brOpts, d.brewerId || '', (v) => { d.brewerId = v || null; }, 'Brewer'), 'f-brewer')));
   if (!state.grinders.length) out.append(h('p', { class: 'note' }, 'Add your grinder in Settings so grind suggestions use its real step size.'));
 
@@ -1425,7 +1462,7 @@ function viewBrew() {
     get: () => tempToDisplay(d.tempC), set: (v) => { d.tempC = v == null ? null : tempFromDisplay(v); },
     onChange: refreshDerived, suggested: sug('tempC')
   });
-  const grind = S('grind', 'Grind', '', gstep, decimalsOf(gstep), { hint: g ? `Step ${g.step} · ${g.finerIsLower !== false ? 'lower = finer' : 'higher = finer'}` : 'Step 1' });
+  const grind = S('grind', 'Grind', '', gstep, decimalsOf(gstep), { hint: h('span', {}, g ? `Step ${g.step} · ${g.finerIsLower !== false ? 'lower = finer' : 'higher = finer'}` : 'Step 1', h('span', { id: 'grind-um' }, grindUmText(d))) });
 
   let steppers;
   if (d.method === 'espresso') {
@@ -1478,6 +1515,8 @@ function refreshDerived() {
   }
   const lw = document.getElementById('live-warn');
   if (lw) lw.replaceChildren(...sanityChecks(d).map((w) => h('div', { class: 'warn' }, w)));
+  const gu = document.getElementById('grind-um');
+  if (gu) gu.textContent = grindUmText(d);
 }
 function clearFormError() {
   const el = document.getElementById('form-err');
@@ -1649,7 +1688,8 @@ function viewBeanDetail(bean) {
         h('div', { class: 'best-eyebrow' }, `${METHOD_LABEL[b.method]} · dialed in ${fmtDate(b.ts)}`),
         h('div', { class: 'best-main mono' }, paramsLine(b)),
         h('div', { class: 'small muted' }, [grinderById(b.grinderId) && grinderById(b.grinderId).name, brewerById(b.brewerId) && brewerById(b.brewerId).name, tempLabel(b.tempC)].filter(Boolean).join(' · ')),
-        b.taste.notes ? h('div', { class: 'small' }, b.taste.notes) : null))
+        b.taste.notes ? h('div', { class: 'small' }, b.taste.notes) : null,
+        equivLine(b)))
         : h('p', { class: 'note' }, 'None yet. A brew rated balanced on both strength and extraction becomes the best recipe.')),
     h('section', { class: 'card' },
       h('h2', { class: 'sec-title' }, 'Rating over brews'),
@@ -2050,8 +2090,1122 @@ function drawTrackerChart() {
 let resizeTimer = null;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (ui.tab === 'tracker') drawTrackerChart(); }, 150);
+  resizeTimer = setTimeout(() => { if (ui.tab === 'tracker') drawTrackerChart(); if (ui.tab === 'grind') drawGrindCharts(); }, 150);
 });
+
+/* ---------- Grind: checks, calibration, cross-grinder matching ----------
+   A grind check is one measured sample: grinder + setting + particle sizes.
+   Sizes are diameters in µm. D10/D50/D90 are volume-weighted (each particle
+   counts by diameter³), like sieve or laser analysis.
+   Fines = volume share under half the median; boulders = over twice the
+   median. Relative cut-offs keep fine and coarse grinds comparable.
+   Each grinder gets a curve (setting -> D50) from its checks, optionally
+   shaped by a reference model. Settings convert between grinders through µm. */
+const HIST_BINS = 16, HIST_LO = 100, HIST_HI = 4000;
+const binEdge = (i) => HIST_LO * Math.pow(HIST_HI / HIST_LO, i / HIST_BINS);
+
+/* Reference curves: setting -> median µm on the published (laser/sieve) scale.
+   From Grist (github.com/soyboycore/grist, MIT), which draws on Honest Coffee
+   Guide and manufacturer manuals. Plain-number dials only; rotation dials are
+   counted in total clicks from zero. */
+const REF_MODELS = [
+  { id: 'c40', name: 'Comandante C40 MK4', min: 0, max: 40, anchors: [[0, 0], [40, 1090]], unit: 'clicks from zero' },
+  { id: 'c40-redclix', name: 'Comandante C40 + Red Clix', min: 0, max: 80, anchors: [[0, 0], [80, 1090]], unit: 'clicks from zero' },
+  { id: 'timemore-c3', name: 'Timemore C3', min: 0, max: 36, anchors: [[6, 250], [30, 950]], unit: 'clicks from zero' },
+  { id: 'jx-pro', name: '1Zpresso JX-Pro', min: 0, max: 80, anchors: [[0, 0], [80, 915]], unit: 'total clicks (40 per turn)' },
+  { id: 'k-ultra', name: '1Zpresso K-Ultra', min: 0, max: 100, anchors: [[0, 0], [100, 760]], unit: 'total clicks (100 per turn)' },
+  { id: 'k6', name: 'Kingrinder K6', min: 0, max: 180, anchors: [[0, 0], [180, 1350]], unit: 'total clicks (60 per turn)' },
+  { id: 'skerton', name: 'Hario Skerton Pro', min: 0, max: 11, anchors: [[0, 350], [11, 1400]], unit: 'clicks from zero' },
+  { id: 'encore', name: 'Baratza Encore', min: 1, max: 40, anchors: [[1, 250], [40, 1200]], unit: 'dial number' },
+  { id: 'encore-esp', name: 'Baratza Encore ESP', min: 0, max: 40, anchors: [[0, 230], [20, 450], [40, 1380]], unit: 'dial number' },
+  { id: 'niche', name: 'Niche Zero', min: 0, max: 50, anchors: [[0, 0], [15, 200], [30, 400], [50, 1000]], unit: 'dial number' },
+  { id: 'df64', name: 'DF64 Gen 2 (0–90 collar scale)', min: 0, max: 90, anchors: [[0, 180], [90, 1050]], unit: 'collar mark' },
+  { id: 'specialita', name: 'Eureka Mignon Specialita (0–48)', min: 0, max: 48, anchors: [[0, 195], [48, 1400]], unit: 'dial mark' },
+  { id: 'wilfa', name: 'Wilfa Uniform', min: 1, max: 41, anchors: [[1, 220], [41, 1010]], unit: 'dial number' },
+  { id: 'xbloom', name: 'xBloom Studio', min: 1, max: 80, anchors: [[1, 180], [80, 1050]], unit: 'dial number' }
+];
+
+/* Community samples from the Coffee Grind Distribution DB
+   (github.com/Coffee-Grind-Distribution/coffee-grind-distribution, Apache-2.0),
+   measured with coffeegrindsize and summarised here with this app's method.
+   Same bean, both ground to a ~1.25 mm target. */
+const COMMUNITY_CHECKS = [
+  { id: 'community-linglong', community: true, name: 'LingLong Ace R1 at 100', n: 2372, d10: 765, d50: 1412, d90: 2071, fines: 8.4, boulders: 0,
+    hist: [0, 0, 0, 0.2, 0.6, 1.1, 1.8, 2.7, 4.5, 8.4, 19.5, 25.7, 23.1, 10.2, 2.3, 0] },
+  { id: 'community-c2', community: true, name: 'Timemore C2 at 18', n: 1457, d10: 748, d50: 1430, d90: 2584, fines: 8.9, boulders: 5.6,
+    hist: [0, 0, 0, 0.1, 0.5, 1.0, 1.8, 3.1, 5.6, 8.7, 19.0, 19.8, 19.9, 9.6, 11.1, 0] }
+];
+
+const refById = (id) => REF_MODELS.find((r) => r.id === id) || null;
+const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+/** Piecewise-linear interpolation through sorted [x, y] points, extended at both ends. */
+function pwl(pts, x) {
+  if (pts.length === 1) return pts[0][1];
+  let i = 0;
+  while (i < pts.length - 2 && x > pts[i + 1][0]) i++;
+  const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+  return y0 + (x - x0) * (y1 - y0) / (x1 - x0);
+}
+const refUm = (r, s) => pwl(r.anchors, s);
+const refInv = (r, um) => pwl(r.anchors.map(([s, u]) => [u, s]), um);
+function linfit(xs, ys) {
+  const mx = mean(xs), my = mean(ys);
+  let sxy = 0, sxx = 0, syy = 0;
+  xs.forEach((x, i) => { sxy += (x - mx) * (ys[i] - my); sxx += (x - mx) ** 2; syy += (ys[i] - my) ** 2; });
+  if (!sxx) return null;
+  const b = sxy / sxx;
+  return { a: my - b * mx, b, r2: syy ? (sxy * sxy) / (sxx * syy) : 1 };
+}
+const fmtUm = (v) => v == null ? '–' : `${Math.round(v)} µm`;
+const spanOf = (c) => c.d10 != null && c.d90 != null && c.d50 > 0 ? (c.d90 - c.d10) / c.d50 : null;
+
+/** Distribution stats from particle diameters (µm). */
+function grindStats(list) {
+  const ds = list.filter((d) => d > 0).sort((a, b) => a - b);
+  const w = ds.map((d) => d ** 3);
+  const tot = w.reduce((a, b) => a + b, 0);
+  const q = (f) => { let c = 0; for (let i = 0; i < ds.length; i++) { c += w[i]; if (c >= f * tot) return ds[i]; } return ds[ds.length - 1]; };
+  const d10 = q(0.1), d50 = q(0.5), d90 = q(0.9);
+  let fines = 0, bould = 0;
+  const hist = new Array(HIST_BINS).fill(0);
+  ds.forEach((d, i) => {
+    if (d < d50 / 2) fines += w[i];
+    if (d > 2 * d50) bould += w[i];
+    hist[clamp(Math.floor(Math.log(d / HIST_LO) / Math.log(HIST_HI / HIST_LO) * HIST_BINS), 0, HIST_BINS - 1)] += w[i];
+  });
+  return {
+    n: ds.length, d10: Math.round(d10), d50: Math.round(d50), d90: Math.round(d90),
+    fines: r1(fines / tot * 100), boulders: r1(bould / tot * 100), hist: hist.map((x) => r1(x / tot * 100))
+  };
+}
+
+function parseCsv(text) {
+  const rows = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const out = [];
+    let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (q) {
+        if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch;
+    }
+    out.push(cur);
+    rows.push(out);
+  }
+  return rows;
+}
+
+/**
+ * Reads a per-particle CSV from coffeegrindsize or the phone grind analyzer.
+ * Returns { tool, groups: [{ label, setting, ds }] }, one group per photo.
+ */
+function particleGroups(text) {
+  const rows = parseCsv(text);
+  if (rows.length < 2) throw new Error('That CSV has no particle rows.');
+  const hd = rows[0].map((s) => s.trim().toLowerCase());
+  const col = (n) => hd.indexOf(n);
+  let get, tool;
+  if (col('long_axis') >= 0 && col('short_axis') >= 0 && col('pixel_scale') >= 0) {
+    const L = col('long_axis'), S = col('short_axis'), P = col('pixel_scale');
+    tool = 'coffeegrindsize';
+    get = (r) => { const l = num(r[L]), s = num(r[S]), p = num(r[P]); return l > 0 && s > 0 && p > 0 ? 2 * Math.sqrt(l * s) / p * 1000 : null; };
+  } else if (col('equiv_diameter_mm') >= 0) {
+    const E = col('equiv_diameter_mm');
+    tool = 'phone grind analyzer';
+    get = (r) => { const d = num(r[E]); return d > 0 ? d * 1000 : null; };
+  } else if (col('median_diameter_mm') >= 0 || col('avg_diam') >= 0) {
+    throw new Error('This is a summary file. Import the per-particle CSV instead: coffeegrindsize saves it next to the _stats file, and the phone analyzer writes particles_*.csv.');
+  } else {
+    throw new Error('No particle size columns found. Expected a coffeegrindsize CSV (LONG_AXIS, SHORT_AXIS, PIXEL_SCALE) or a phone analyzer CSV (equiv_diameter_mm).');
+  }
+  const I = col('image'), G = col('grind_setting');
+  const groups = new Map();
+  for (const r of rows.slice(1)) {
+    const d = get(r);
+    if (d == null) continue;
+    const key = I >= 0 ? (r[I] || '').trim() : G >= 0 ? (r[G] || '').trim() : '';
+    if (!groups.has(key)) groups.set(key, { label: I >= 0 ? key : '', setting: G >= 0 ? num(r[G]) : null, ds: [] });
+    groups.get(key).ds.push(d);
+  }
+  return { tool, groups: [...groups.values()] };
+}
+
+/** Mean D50 per measured setting for a grinder, with repeatability (CV %). */
+function grinderPoints(gid) {
+  const m = new Map();
+  for (const c of state.checks) {
+    if (c.grinderId !== gid || c.setting == null || !(c.d50 > 0)) continue;
+    if (!m.has(c.setting)) m.set(c.setting, []);
+    m.get(c.setting).push(c.d50);
+  }
+  return [...m].map(([s, v]) => {
+    const mu = mean(v);
+    const sd = v.length > 1 ? Math.sqrt(v.reduce((a, x) => a + (x - mu) ** 2, 0) / (v.length - 1)) : null;
+    return { s, um: mu, n: v.length, cv: sd != null ? sd / mu * 100 : null };
+  }).sort((a, b) => a.s - b.s);
+}
+
+/**
+ * How your photo measurements compare with the published reference scale:
+ * the geometric mean over grinders that have both a reference model and checks.
+ * Photos usually read larger than laser figures.
+ */
+function photoFactor() {
+  const per = [];
+  for (const g of state.grinders) {
+    const r = refById(g.refModel);
+    if (!r) continue;
+    const ks = grinderPoints(g.id).map((p) => { const ref = refUm(r, p.s); return ref >= 50 ? p.um / ref : null; }).filter((k) => k);
+    if (ks.length) per.push(mean(ks));
+  }
+  return per.length ? { k: Math.exp(mean(per.map(Math.log))), n: per.length } : null;
+}
+
+/**
+ * A grinder's setting -> D50 curve. basis:
+ *   measured  = from this grinder's own checks
+ *   scaled    = reference model x your photo scale (learned from other grinders)
+ *   reference = published reference only
+ *   none      = not enough data (no f)
+ */
+function grinderCurve(g) {
+  if (!g) return null;
+  const pts = grinderPoints(g.id), r = refById(g.refModel);
+  if (r) {
+    const usable = pts.filter((p) => refUm(r, p.s) >= 50);
+    let a = 0, b = null, r2 = null, basis, label;
+    if (usable.length >= 2) {
+      const fit = linfit(usable.map((p) => refUm(r, p.s)), usable.map((p) => p.um));
+      if (fit && fit.b > 0) {
+        a = fit.a; b = fit.b; r2 = usable.length >= 3 ? fit.r2 : null; basis = 'measured';
+        label = `Fit to ${usable.length} measured settings, shaped by the ${r.name} curve.`;
+      }
+    }
+    if (b == null && usable.length) {
+      b = mean(usable.map((p) => p.um / refUm(r, p.s))); basis = 'measured';
+      label = `${usable.length === 1 ? 'One measured setting scales' : 'Measured settings scale'} the ${r.name} curve. Measure another setting to fit it properly.`;
+    }
+    if (b == null) {
+      const pf = photoFactor();
+      b = pf ? pf.k : 1; basis = pf ? 'scaled' : 'reference';
+      label = pf
+        ? `${r.name} reference × ${pf.k.toFixed(2)}, your photo scale from ${pf.n} grinder${pf.n > 1 ? 's' : ''}. No checks of its own yet.`
+        : `${r.name} published reference. No checks yet.`;
+    }
+    const A = a, B = b;
+    return { basis, label, r2, pts, ref: r, lo: r.min, hi: r.max, f: (s) => A + B * refUm(r, s), inv: (um) => refInv(r, (um - A) / B) };
+  }
+  if (pts.length >= 2) {
+    const fit = linfit(pts.map((p) => p.s), pts.map((p) => p.um));
+    if (fit && fit.b !== 0) {
+      return {
+        basis: 'measured', label: `Straight-line fit to ${pts.length} measured settings.`, r2: pts.length >= 3 ? fit.r2 : null, pts, ref: null,
+        lo: pts[0].s, hi: pts[pts.length - 1].s, f: (s) => fit.a + fit.b * s, inv: (um) => (um - fit.a) / fit.b
+      };
+    }
+  }
+  return {
+    basis: 'none', pts, ref: null,
+    label: pts.length ? 'One setting measured. Measure a second setting, or pick a reference model in Settings, to build a curve.' : 'No checks yet.'
+  };
+}
+const hasCurve = (g) => { const c = grinderCurve(g); return !!(c && c.f); };
+const BASIS_TEXT = { measured: 'From your checks', scaled: 'Reference, scaled to your photos', reference: 'Published reference only' };
+
+/** Same particle size on another grinder. Returns null if either grinder has no curve. */
+function convertSetting(fromG, toG, s) {
+  const cf = grinderCurve(fromG), ct = grinderCurve(toG);
+  if (!cf || !ct || !cf.f || !ct.f || s == null) return null;
+  const um = cf.f(s);
+  let raw = ct.inv(um), note = null;
+  if (ct.ref) {
+    if (raw < ct.lo) { raw = ct.lo; note = 'finer than this grinder goes'; }
+    else if (raw > ct.hi) { raw = ct.hi; note = 'coarser than this grinder goes'; }
+  } else {
+    const span = Math.abs(ct.hi - ct.lo);
+    if (raw < Math.min(ct.lo, ct.hi) - span * 0.25 || raw > Math.max(ct.lo, ct.hi) + span * 0.25) note = 'outside the settings you measured';
+  }
+  const step = toG.step > 0 ? toG.step : 1;
+  return { setting: roundTo(raw, step), um, note, basis: ct.basis, mixed: (cf.basis === 'reference') !== (ct.basis === 'reference') };
+}
+
+function checkLabel(c) {
+  if (c.community) return c.name + ' (community)';
+  const g = grinderById(c.grinderId);
+  return `${g ? g.name : 'Deleted grinder'} at ${fmtNum(c.setting)} · ${fmtDate(c.ts)}`;
+}
+
+/* Brew-form hooks */
+function onDraftGrinderChange(d, v) {
+  const prev = grinderById(d.grinderId), next = grinderById(v);
+  d.grinderId = v || null;
+  if (prev && next && prev.id !== next.id && d.grind != null) {
+    const c = convertSetting(prev, next, d.grind);
+    if (c) {
+      const old = d.grind;
+      d.grind = c.setting;
+      toast(`Grind converted: ${prev.name} ${fmtNum(old)} → ${next.name} ${fmtNum(c.setting)} (≈ ${fmtUm(c.um)})${c.note ? ', ' + c.note : ''}.`);
+    }
+  }
+  render();
+}
+function grindUmText(d) {
+  const cv = grinderCurve(grinderById(d.grinderId));
+  return cv && cv.f && d.grind != null ? ` · ≈ ${fmtUm(cv.f(d.grind))}` : '';
+}
+/** "Same grind on X 12 · Y 3.5" for a saved brew. */
+function equivLine(b) {
+  const g = grinderById(b.grinderId);
+  if (!g || b.grind == null) return null;
+  const parts = state.grinders.filter((o) => o.id !== g.id)
+    .map((o) => { const c = convertSetting(g, o, b.grind); return c ? `${o.name} ${fmtNum(c.setting)}` : null; })
+    .filter(Boolean);
+  return parts.length ? h('div', { class: 'small muted' }, 'Same grind on ' + parts.join(' · ')) : null;
+}
+function grinderStatusShort(g) {
+  const n = state.checks.filter((c) => c.grinderId === g.id).length;
+  return `${n} grind check${n === 1 ? '' : 's'}` + (hasCurve(g) ? ' · size curve ready' : '');
+}
+
+/* ---------- Grind view ---------- */
+function viewGrind() {
+  const out = h('div', { class: 'stack' },
+    h('div', { class: 'title-row' },
+      h('h1', { class: 'page-title' }, 'Grind'),
+      state.grinders.length ? h('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => openCheckForm() }, 'Add grind check') : null),
+    h('p', { class: 'note' }, 'Measure grinds from photos, see each grinder’s size curve, and find the same particle size on your other grinders.'));
+  if (!state.grinders.length) {
+    out.append(h('div', { class: 'empty' },
+      h('p', { style: 'margin:0 0 12px' }, 'Add your grinders in Settings, then log grind checks here.'),
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: () => goTab('settings') }, 'Go to Settings')));
+  } else {
+    out.append(ConverterCard(), GrindersCard());
+  }
+  out.append(DistCompareCard());
+  if (state.checks.length) out.append(ChecksCard());
+  out.append(MethodCard());
+  return out;
+}
+
+function ConverterCard() {
+  const usable = state.grinders.filter(hasCurve);
+  const card = h('section', { class: 'card' }, h('h2', { class: 'sec-title' }, 'Match a setting across grinders'));
+  if (usable.length < 2) {
+    card.append(
+      h('p', { class: 'note' }, usable.length ? `Only ${usable[0].name} has a size curve so far. Give a second grinder one to convert between them.` : 'No grinder has a size curve yet.'),
+      h('p', { class: 'note' }, 'A grinder gets a curve from grind checks at two or more settings, or from one check plus a reference model (Settings → Grinders → Edit).'));
+    return card;
+  }
+  const G = ui.gc;
+  if (!usable.some((g) => g.id === G.from)) { G.from = usable[0].id; G.setting = null; }
+  const from = grinderById(G.from), cf = grinderCurve(from);
+  const step = from.step > 0 ? from.step : 1;
+  if (G.setting == null) {
+    const last = brewsFor(null).find((b) => b.grinderId === from.id && b.grind != null);
+    G.setting = last ? last.grind : roundTo((cf.lo + cf.hi) / 2, step);
+  }
+  const results = h('div', { class: 'stack', style: 'gap:0' });
+  const fill = () => {
+    if (G.setting == null) { results.replaceChildren(h('p', { class: 'note' }, 'Enter a setting.')); return; }
+    const convs = usable.filter((g) => g.id !== from.id).map((g) => ({ g, c: convertSetting(from, g, G.setting) }));
+    results.replaceChildren(
+      h('div', { class: 'conv-um' }, h('span', { class: 'lbl' }, 'Median particle size'), h('span', { class: 'mono conv-um-val' }, '≈ ' + fmtUm(cf.f(G.setting)))),
+      ...convs.map(({ g, c }) => h('div', { class: 'conv-row' },
+        h('div', { class: 'lr-main' }, h('div', { class: 'lr-name' }, g.name), h('div', { class: 'lr-sub' }, BASIS_TEXT[c.basis] + (c.note ? ' · ' + c.note : ''))),
+        h('div', { class: 'conv-val mono' }, fmtNum(c.setting)))),
+      convs.some(({ c }) => c.mixed) ? h('div', { class: 'warn' }, 'Some of these grinders use only published figures while others use your photo measurements, and photos usually read larger. Add a check to the reference-only grinder, or link a reference model to a grinder you have measured, so the app can learn your photo scale.') : '');
+  };
+  card.append(
+    h('div', { class: 'grid2' },
+      Field('From grinder', Select('gc-from', usable.map((g) => ({ value: g.id, label: g.name })), G.from, (v) => { G.from = v; G.setting = null; render(); }, 'From grinder'), 'gc-from'),
+      Stepper({ field: 'gc-set', label: 'Setting', step, decimals: decimalsOf(step), min: cf.ref ? cf.ref.min : null, max: cf.ref ? cf.ref.max : null, get: () => G.setting, set: (v) => { G.setting = v; }, onChange: fill })),
+    results);
+  fill();
+  return card;
+}
+
+function GrindersCard() {
+  return h('section', { class: 'card' },
+    h('h2', { class: 'sec-title' }, 'Size curves'),
+    state.grinders.map((g) => {
+      const cv = grinderCurve(g);
+      const n = state.checks.filter((c) => c.grinderId === g.id).length;
+      const stats = [];
+      if (cv.f) { const mid = (cv.lo + cv.hi) / 2, st = g.step > 0 ? g.step : 1; stats.push(`${fmt1(Math.abs(cv.f(mid + st) - cv.f(mid)))} µm per step`); }
+      if (cv.r2 != null) stats.push(`fit R² ${cv.r2.toFixed(2)}`);
+      const cvs = cv.pts.filter((p) => p.cv != null).map((p) => p.cv);
+      if (cvs.length) stats.push(`repeats vary ±${fmt1(mean(cvs))}%`);
+      return h('div', { class: 'gr-block' },
+        h('div', { class: 'bag-top' }, h('span', { class: 'bag-name' }, g.name), h('span', { class: 'chip' }, `${n} check${n === 1 ? '' : 's'}`)),
+        h('div', { class: 'hint' }, cv.label),
+        stats.length ? h('div', { class: 'small mono' }, stats.join(' · ')) : null,
+        cv.f || cv.pts.length ? h('div', { class: 'chart-wrap cal-chart', 'data-cal': g.id }) : null);
+    }));
+}
+
+function compareOptions() {
+  return [...state.checks.filter((c) => c.hist).sort((a, b) => b.ts - a.ts), ...COMMUNITY_CHECKS];
+}
+function compareSelection() {
+  const opts = compareOptions(), G = ui.gc;
+  G.cmp = G.cmp.map((id) => opts.some((o) => o.id === id) ? id : '');
+  if (!G.cmp.some(Boolean)) {
+    const mine = opts.filter((o) => !o.community);
+    G.cmp = mine.length ? [mine[0].id, (mine[1] || COMMUNITY_CHECKS[1]).id, ''] : [COMMUNITY_CHECKS[0].id, COMMUNITY_CHECKS[1].id, ''];
+  }
+  return G.cmp.map((id, i) => ({ c: opts.find((o) => o.id === id), slot: i + 1 })).filter((x) => x.c);
+}
+const lineSwatch = (slot) => {
+  const s = h('span', { class: 'ln-sw', 'aria-hidden': 'true' });
+  s.innerHTML = `<svg width="26" height="10" viewBox="0 0 26 10"><line class="ln s${slot}" x1="2" y1="5" x2="24" y2="5"/></svg>`;
+  return s;
+};
+
+function DistCompareCard() {
+  const sel = compareSelection();
+  const opts = [{ value: '', label: 'None' }, ...compareOptions().map((c) => ({ value: c.id, label: checkLabel(c) }))];
+  return h('section', { class: 'card' },
+    h('h2', { class: 'sec-title' }, 'Compare distributions'),
+    h('div', { class: 'stack', style: 'gap:8px' }, [0, 1, 2].map((i) => h('div', { class: 'cmp-sel' },
+      lineSwatch(i + 1),
+      Select('cmp-' + i, opts, ui.gc.cmp[i], (v) => { ui.gc.cmp[i] = v; render(); }, `Series ${i + 1}`)))),
+    sel.length ? h('div', { class: 'chart-wrap dist-chart', id: 'dist-chart' }) : h('p', { class: 'note' }, 'Pick at least one check.'),
+    sel.length ? h('div', { class: 'table-scroll' }, h('table', { class: 'data-table' },
+      h('thead', {}, h('tr', {}, ['Check', 'D10', 'D50', 'D90', 'Span', 'Fines', 'Boulders', 'Particles'].map((t) => h('th', {}, t)))),
+      h('tbody', {}, sel.map(({ c, slot }) => h('tr', {},
+        h('td', {}, h('span', { class: 'cmp-name' }, lineSwatch(slot), c.community ? c.name : checkLabel(c))),
+        h('td', {}, fmt0(c.d10)), h('td', {}, fmt0(c.d50)), h('td', {}, fmt0(c.d90)),
+        h('td', {}, spanOf(c) == null ? '–' : spanOf(c).toFixed(2)),
+        h('td', {}, c.fines == null ? '–' : c.fines + '%'), h('td', {}, c.boulders == null ? '–' : c.boulders + '%'),
+        h('td', {}, c.n == null ? '–' : String(c.n))))))) : null,
+    h('p', { class: 'note' }, 'Sizes in µm, weighted by volume. Span = (D90 − D10) / D50, lower is more uniform. Fines are particles under half the median, boulders over twice it. Compare grinds of similar median, measured with the same tool.'));
+}
+
+function ChecksCard() {
+  const list = state.checks.slice().sort((a, b) => b.ts - a.ts);
+  return h('section', { class: 'card' },
+    h('h2', { class: 'sec-title' }, `Grind checks · ${list.length}`),
+    h('div', { class: 'list' }, list.map((c) => {
+      const bean = beanById(c.beanId);
+      const sp = spanOf(c);
+      const sub = [`D50 ${fmtUm(c.d50)}`, sp != null ? `span ${sp.toFixed(2)}` : null, c.n ? `${c.n} particles` : null,
+        c.source === 'manual' ? 'entered by hand' : c.source, bean ? bean.name : null, c.label || null, c.notes || null].filter(Boolean).join(' · ');
+      return h('div', { class: 'list-row' },
+        h('div', { class: 'lr-main' }, h('div', { class: 'lr-name' }, checkLabel(c)), h('div', { class: 'lr-sub' }, sub)),
+        h('div', { class: 'row-actions' },
+          h('button', { class: 'btn btn-danger-ghost btn-sm', type: 'button', 'aria-label': 'Delete check ' + checkLabel(c), onclick: () => deleteCheck(c) }, 'Delete')));
+    })));
+}
+
+function MethodCard() {
+  const a = (href, txt) => h('a', { href, target: '_blank', rel: 'noopener' }, txt);
+  return h('details', { class: 'card method' },
+    h('summary', {}, 'How grind checks work'),
+    h('p', {}, 'Spread one bean’s grounds thinly on white paper and photograph it straight down from Add grind check → Photo. The app finds the paper or marker sheet for scale, straightens the photo, evens out the lighting and measures every particle, all on your device. You can also import a per-particle CSV from ',
+      a('https://github.com/jgagneastro/coffeegrindsize', 'coffeegrindsize'), ' or the ',
+      a('https://github.com/jantielens/coffee-grind-size-analyzer', 'phone grind analyzer'),
+      '; a CSV with several photos becomes one check per photo.'),
+    h('p', {}, 'Use the same tool, paper and lighting for every grinder. Phone photos can’t see particles under about 100 µm, so fines are undercounted, and photo medians read larger than laser figures.'),
+    h('p', {}, 'Each grinder’s curve comes from its own checks. Optionally link a reference model: its curve shape, from ',
+      a('https://github.com/soyboycore/grist', 'Grist'), ', fills the gaps between the settings you measured. A reference-only grinder is scaled by how your photos compare with the published figures on grinders you have measured.'),
+    h('p', {}, 'The two community samples come from the ',
+      a('https://github.com/Coffee-Grind-Distribution/coffee-grind-distribution', 'Coffee Grind Distribution database'),
+      ', which holds only these two. They are useful for comparing distribution shape, not for matching settings.'));
+}
+
+async function deleteCheck(c) {
+  const ok = await confirmDialog(`Delete the grind check ${checkLabel(c)}?`, 'Delete check');
+  if (!ok) return;
+  state.checks = state.checks.filter((x) => x.id !== c.id);
+  await persist('checks');
+  render();
+}
+
+/* ---------- In-app photo analysis ----------
+   Pipeline (classical image processing, no ML):
+     1. Find the scale reference: the 4 black markers of the phone grind
+        analyzer's printed sheet (centres 55 x 80 mm apart), or the 4 corners of
+        a plain sheet of paper. Auto-detected; the person can drag the corners.
+     2. Warp the photo so the reference is a true rectangle at a known px/mm.
+     3. Flat-field: estimate the paper's local brightness on a coarse grid and
+        express each pixel as darkness relative to it (evens out lighting).
+     4. Threshold, label connected particles (8-neighbour), drop clumps, dust and
+        anything touching the excluded zones; diameter = equal-area circle. */
+const PHOTO_REFS = {
+  sheet: { label: 'Printed marker sheet', w: 55, h: 80, markers: true },
+  a4: { label: 'A4 paper', w: 210, h: 297 },
+  letter: { label: 'US Letter paper', w: 215.9, h: 279.4 },
+  sticky: { label: 'Sticky note (76 mm)', w: 76, h: 76, inset: 4 },
+  custom: { label: 'Custom rectangle', w: 100, h: 150, inset: 4, custom: true }
+};
+const PHOTO_TUNE = { dark: 0.4, minDiamMm: 0.1, maxDiamMm: 5, blockMm: 4, paperInsetMm: 8 };
+const MAX_SRC_PIXELS = 16e6; // stays under iOS canvas limits
+
+/** Loads an image file into a canvas, scaled down to at most MAX_SRC_PIXELS. */
+function loadPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, Math.sqrt(MAX_SRC_PIXELS / (img.naturalWidth * img.naturalHeight)));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * s);
+      c.height = Math.round(img.naturalHeight * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That file could not be opened as a photo.')); };
+    img.src = url;
+  });
+}
+
+/** Grayscale copy of a canvas scaled to fit maxSide; returns {g, w, h, s} with s = small/full. */
+function smallGray(canvas, maxSide) {
+  const s = Math.min(1, maxSide / Math.max(canvas.width, canvas.height));
+  const w = Math.max(1, Math.round(canvas.width * s)), hh = Math.max(1, Math.round(canvas.height * s));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = hh;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(canvas, 0, 0, w, hh);
+  const d = ctx.getImageData(0, 0, w, hh).data;
+  const g = new Uint8Array(w * hh);
+  for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+  return { g, w, h: hh, s: w / canvas.width };
+}
+
+function otsu(g) {
+  const hist = new Array(256).fill(0);
+  for (let i = 0; i < g.length; i++) hist[g[i]]++;
+  let sum = 0;
+  for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sb = 0, wb = 0, best = 0, t = 128;
+  for (let i = 0; i < 256; i++) {
+    wb += hist[i];
+    if (!wb) continue;
+    const wf = g.length - wb;
+    if (!wf) break;
+    sb += i * hist[i];
+    const mb = sb / wb, mf = (sum - sb) / wf, v = wb * wf * (mb - mf) ** 2;
+    if (v > best) { best = v; t = i; }
+  }
+  return t;
+}
+
+/** 8-neighbour connected components of a 0/1 mask. Returns {lab, n, comps:[{area,x0,y0,x1,y1,sx,sy}]}. */
+function components(mask, w, h, extra) {
+  const lab = new Int32Array(w * h);
+  const parent = [0];
+  const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+  const unite = (a, b) => { a = find(a); b = find(b); if (a !== b) { if (a < b) parent[b] = a; else parent[a] = b; } return a < b ? a : b; };
+  let next = 1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!mask[i]) continue;
+      let l = 0;
+      const nb = [x > 0 ? lab[i - 1] : 0, y > 0 ? lab[i - w] : 0, y > 0 && x > 0 ? lab[i - w - 1] : 0, y > 0 && x < w - 1 ? lab[i - w + 1] : 0];
+      for (const v of nb) if (v) l = l ? unite(l, v) : find(v);
+      if (!l) { l = next++; parent.push(l); }
+      lab[i] = l;
+    }
+  }
+  const root = new Int32Array(next);
+  const comps = [null];
+  for (let l = 1; l < next; l++) {
+    const r = find(l);
+    if (r === l) { root[l] = comps.length; comps.push({ area: 0, x0: 1e9, y0: 1e9, x1: -1, y1: -1, sx: 0, sy: 0, sum: 0 }); }
+  }
+  for (let l = 1; l < next; l++) root[l] = root[find(l)];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!lab[i]) continue;
+      const k = root[lab[i]];
+      lab[i] = k;
+      const c = comps[k];
+      c.area++; c.sx += x; c.sy += y;
+      if (extra) c.sum += extra[i];
+      if (x < c.x0) c.x0 = x; if (x > c.x1) c.x1 = x;
+      if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y;
+    }
+  }
+  return { lab, comps };
+}
+
+/** Orders 4 points clockwise (image coords), starting so the first edge is a short side. */
+function orderQuad(pts) {
+  const cx = (pts[0].x + pts[1].x + pts[2].x + pts[3].x) / 4, cy = (pts[0].y + pts[1].y + pts[2].y + pts[3].y) / 4;
+  const p = pts.slice().sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+  const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  return d(p[0], p[1]) + d(p[2], p[3]) <= d(p[1], p[2]) + d(p[3], p[0]) ? p : [p[1], p[2], p[3], p[0]];
+}
+
+/** Finds the reference corners in full-resolution pixel coordinates, or null. */
+function detectCorners(canvas, refKey) {
+  const ref = PHOTO_REFS[refKey];
+  const sg = smallGray(canvas, 900);
+  const { g, w, h } = sg;
+  const t = otsu(g);
+  const mask = new Uint8Array(w * h);
+  if (ref.markers) {
+    for (let i = 0; i < g.length; i++) mask[i] = g[i] < Math.min(t, 110) ? 1 : 0;
+    const { comps } = components(mask, w, h);
+    const minA = w * h * 0.002;
+    const cand = comps.slice(1).filter((c) => {
+      const bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1;
+      return c.area > minA && Math.min(bw, bh) / Math.max(bw, bh) > 0.65 && c.area / (bw * bh) > 0.4;
+    }).sort((a, b) => b.area - a.area).slice(0, 4);
+    if (cand.length < 4) return null;
+    const q = orderQuad(cand.map((c) => ({ x: (c.x0 + c.x1 + 1) / 2 / sg.s, y: (c.y0 + c.y1 + 1) / 2 / sg.s })));
+    const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const ratio = (d(q[1], q[2]) + d(q[3], q[0])) / (d(q[0], q[1]) + d(q[2], q[3]));
+    return Math.abs(ratio - ref.h / ref.w) < 0.35 ? q : null;
+  }
+  for (let i = 0; i < g.length; i++) mask[i] = g[i] > t ? 1 : 0;
+  const { lab, comps } = components(mask, w, h);
+  let best = 0;
+  for (let k = 1; k < comps.length; k++) if (!best || comps[k].area > comps[best].area) best = k;
+  if (!best || comps[best].area < w * h * 0.05) return null;
+  const cb = comps[best];
+  // A reference that touches the frame edge has no visible corner there (or is the background itself).
+  if (cb.x0 <= 1 || cb.y0 <= 1 || cb.x1 >= w - 2 || cb.y1 >= h - 2) return null;
+  const ext = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(() => ({ v: -Infinity, x: 0, y: 0 }));
+  const dirs = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (lab[y * w + x] !== best) continue;
+    dirs.forEach(([a, b], k) => { const v = a * x + b * y; if (v > ext[k].v) ext[k] = { v, x, y }; });
+  }
+  const q = orderQuad(ext.map((e) => ({ x: (e.x + 0.5) / sg.s, y: (e.y + 0.5) / sg.s })));
+  const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const ratio = (d(q[1], q[2]) + d(q[3], q[0])) / (d(q[0], q[1]) + d(q[2], q[3]));
+  return Math.abs(ratio - ref.h / ref.w) < 0.3 ? q : null;
+}
+
+/** Homography mapping each src point to its dst point (4 pairs). Returns a 3x3 row-major array. */
+function homography(src, dst) {
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) {
+    const { x, y } = src[i], { x: u, y: v } = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+  }
+  for (let c = 0; c < 8; c++) {
+    let p = c;
+    for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]];
+    for (let r = 0; r < 8; r++) {
+      if (r === c) continue;
+      const f = A[r][c] / A[c][c];
+      for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k];
+      b[r] -= f * b[c];
+    }
+  }
+  return [...b.map((v, i) => v / A[i][i]), 1];
+}
+
+/**
+ * Measures the particles. corners: 4 points (full-res px) in orderQuad order.
+ * Returns { ds (µm), pxPerMm, clumps, kept, overlay (canvas) }.
+ */
+function analyzePhoto(canvas, corners, refKey) {
+  const ref = PHOTO_REFS[refKey];
+  const src = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  const sd = src.data, SW = canvas.width, SH = canvas.height;
+  // Native resolution of the reference, in source px per mm.
+  const dd = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const native = (dd(corners[0], corners[1]) + dd(corners[2], corners[3])) / 2 / ref.w;
+  // Small references are shot closer, so keep more detail (and fewer pixels for a whole sheet).
+  const P = Math.max(4, Math.min(ref.markers || Math.max(ref.w, ref.h) <= 160 ? 20 : 12, native));
+  const inset = ref.inset != null ? ref.inset : PHOTO_TUNE.paperInsetMm;
+  // Analysis zone in mm, relative to the reference rectangle (corner 0 = origin).
+  const zone = ref.markers
+    ? { x0: -7.5 + 1.5, y0: -7.5 + 1.5, x1: ref.w + 7.5 - 1.5, y1: ref.h + 7.5 - 1.5 }
+    : { x0: inset, y0: inset, x1: ref.w - inset, y1: ref.h - inset };
+  const excl = [];
+  if (ref.markers) {
+    const pad = 10.5;
+    for (const [mx, my] of [[0, 0], [ref.w, 0], [ref.w, ref.h], [0, ref.h]]) excl.push([mx - pad, my - pad, mx + pad, my + pad]);
+    // The sheet's notes box sits beside one marker; the photo may be upside down, so skip both places.
+    excl.push([ref.w - 7.5 - 15 - 3, ref.h - 7.5 - 3, ref.w - 7.5 + 3, ref.h + 7.5 + 3]);
+    excl.push([7.5 - 3, -7.5 - 3, 7.5 + 15 + 3, 7.5 + 3]);
+  }
+  const W = Math.round((zone.x1 - zone.x0) * P), H = Math.round((zone.y1 - zone.y0) * P);
+  // Map warped pixel (mm) -> source pixel.
+  const Hm = homography([{ x: 0, y: 0 }, { x: ref.w, y: 0 }, { x: ref.w, y: ref.h }, { x: 0, y: ref.h }], corners);
+  const Y = new Uint8Array(W * H), out = new Uint8Array(W * H); // out: 1 = outside photo or excluded
+  for (let j = 0; j < H; j++) {
+    const my = zone.y0 + (j + 0.5) / P;
+    for (let i = 0; i < W; i++) {
+      const mx = zone.x0 + (i + 0.5) / P, k = j * W + i;
+      if (excl.some((e) => mx > e[0] && mx < e[2] && my > e[1] && my < e[3])) { out[k] = 1; Y[k] = 255; continue; }
+      const z = Hm[6] * mx + Hm[7] * my + 1;
+      const sx = (Hm[0] * mx + Hm[1] * my + Hm[2]) / z - 0.5, sy = (Hm[3] * mx + Hm[4] * my + Hm[5]) / z - 0.5;
+      const x0 = Math.floor(sx), y0 = Math.floor(sy);
+      if (x0 < 0 || y0 < 0 || x0 >= SW - 1 || y0 >= SH - 1) { out[k] = 1; Y[k] = 255; continue; }
+      const fx = sx - x0, fy = sy - y0;
+      let acc = 0;
+      for (const [ox, oy, wt] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) {
+        const q = ((y0 + oy) * SW + x0 + ox) * 4;
+        acc += wt * (sd[q] * 0.299 + sd[q + 1] * 0.587 + sd[q + 2] * 0.114);
+      }
+      Y[k] = acc;
+    }
+  }
+  // Flat-field: 80th-percentile brightness per block, smoothed, bilinear upsampled.
+  const B = Math.max(8, Math.round(PHOTO_TUNE.blockMm * P));
+  const bw = Math.ceil(W / B), bh = Math.ceil(H / B);
+  let grid = new Float32Array(bw * bh);
+  const hist = new Uint32Array(256);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    hist.fill(0);
+    let n = 0;
+    for (let y = by * B; y < Math.min(H, by * B + B); y++) for (let x = bx * B; x < Math.min(W, bx * B + B); x++) {
+      const k = y * W + x;
+      if (!out[k]) { hist[Y[k]]++; n++; }
+    }
+    if (n < B * B * 0.2) { grid[by * bw + bx] = NaN; continue; }
+    let c = 0, v = 255;
+    for (let i = 0; i < 256; i++) { c += hist[i]; if (c >= n * 0.8) { v = i; break; } }
+    grid[by * bw + bx] = v;
+  }
+  const valid = [...grid].filter((v) => !isNaN(v));
+  const fallback = valid.length ? valid.sort((a, b) => a - b)[valid.length >> 1] : 200;
+  const sm = new Float32Array(bw * bh);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    let s = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = bx + dx, y = by + dy;
+      if (x < 0 || y < 0 || x >= bw || y >= bh) continue;
+      const v = grid[y * bw + x];
+      if (!isNaN(v)) { s += v; n++; }
+    }
+    sm[by * bw + bx] = n ? s / n : fallback;
+  }
+  grid = sm;
+  const mask = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) {
+    const gy = clamp((y + 0.5) / B - 0.5, 0, bh - 1), y0 = Math.floor(gy), y1 = Math.min(bh - 1, y0 + 1), fy = gy - y0;
+    for (let x = 0; x < W; x++) {
+      const k = y * W + x;
+      if (out[k]) continue;
+      const gx = clamp((x + 0.5) / B - 0.5, 0, bw - 1), x0 = Math.floor(gx), x1 = Math.min(bw - 1, x0 + 1), fx = gx - x0;
+      const bg = (grid[y0 * bw + x0] * (1 - fx) + grid[y0 * bw + x1] * fx) * (1 - fy) + (grid[y1 * bw + x0] * (1 - fx) + grid[y1 * bw + x1] * fx) * fy;
+      if (1 - Y[k] / Math.max(1, bg) > PHOTO_TUNE.dark) mask[k] = 1;
+    }
+  }
+  const { lab, comps } = components(mask, W, H);
+  // Grow the "touches excluded/outside" flag: any particle pixel next to an out pixel.
+  const bad = new Uint8Array(comps.length);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const k = y * W + x, l = lab[k];
+    if (!l) continue;
+    if (x === 0 || y === 0 || x === W - 1 || y === H - 1 || out[k - 1] || out[k + 1] || out[k - W] || out[k + W]) bad[l] = 1;
+  }
+  const ds = [], keep = new Uint8Array(comps.length);
+  let clumps = 0;
+  for (let l = 1; l < comps.length; l++) {
+    if (bad[l]) continue;
+    const dMm = 2 * Math.sqrt(comps[l].area / Math.PI) / P;
+    if (dMm < PHOTO_TUNE.minDiamMm) continue;
+    if (dMm > PHOTO_TUNE.maxDiamMm) { clumps++; continue; }
+    keep[l] = 1;
+    ds.push(dMm * 1000);
+  }
+  // Overlay preview: the straightened zone, kept particles tinted, others red.
+  const OW = Math.min(640, W), os = OW / W, OH = Math.round(H * os);
+  const oc = document.createElement('canvas');
+  oc.width = OW; oc.height = OH;
+  const octx = oc.getContext('2d');
+  const od = octx.createImageData(OW, OH);
+  for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
+    const sx = Math.min(W - 1, Math.floor((x + 0.5) / os)), sy = Math.min(H - 1, Math.floor((y + 0.5) / os));
+    const k = sy * W + sx, l = lab[k], q = (y * OW + x) * 4;
+    let r = Y[k], g = Y[k], b = Y[k];
+    if (out[k]) { r = g = b = 225; }
+    else if (l && keep[l]) { r = 15; g = 125; b = 91; }
+    else if (l && comps[l].area / P / P > 0.01) { r = 200; g = 60; b = 40; }
+    od.data[q] = r; od.data[q + 1] = g; od.data[q + 2] = b; od.data[q + 3] = 255;
+  }
+  octx.putImageData(od, 0, 0);
+  return { ds, pxPerMm: P, native, clumps, overlay: oc };
+}
+
+/** The Photo step of the grind-check form. Measured photos collect in f.photos. */
+function PhotoPane(f, err) {
+  f.photos = [];
+  const st = { ref: PHOTO_REFS[state.settings.photoRef] ? state.settings.photoRef : 'a4', canvas: null, corners: null, queue: [], busy: false };
+  const cust = Object.assign({ w: 76.2, h: 127 }, state.settings.photoCustom);
+  const setCustom = () => {
+    PHOTO_REFS.custom.w = Math.min(cust.w, cust.h); PHOTO_REFS.custom.h = Math.max(cust.w, cust.h);
+    PHOTO_REFS.custom.label = `Custom ${fmtNum(cust.w)} × ${fmtNum(cust.h)} mm`;
+  };
+  setCustom();
+  const refNoun = () => ({ sticky: 'sticky note', custom: 'rectangle' })[st.ref] || 'paper';
+  const status = h('p', { class: 'note', role: 'status' });
+  const hint = h('p', { class: 'note' });
+  const view = h('canvas', { class: 'ph-canvas', 'aria-label': 'Photo with the four reference handles. Drag a handle to move it.' });
+  const measureBtn = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => measure() }, 'Measure particles');
+  const stage = h('div', { class: 'ph-stage', hidden: true }, hint, view, h('div', { class: 'btn-row' },
+    h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { st.canvas = null; stage.hidden = true; next(); } }, 'Skip photo'),
+    measureBtn));
+  const list = h('div', { class: 'stack', style: 'gap:10px' });
+  const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#1D6A55';
+  const refHint = () => PHOTO_REFS[st.ref].markers
+    ? 'Each handle should sit on the centre of a black marker.'
+    : `Each handle should sit on a corner of the ${refNoun()}.`;
+
+  let scale = 1;
+  const draw = () => {
+    if (!st.canvas) return;
+    const W = st.canvas.width, H = st.canvas.height;
+    const cw = Math.max(180, Math.min(stage.clientWidth || 320, window.innerHeight * 0.55 * W / H));
+    const ch = Math.round(H * cw / W);
+    scale = cw / W;
+    const dpr = window.devicePixelRatio || 1;
+    view.width = Math.round(cw * dpr); view.height = Math.round(ch * dpr);
+    view.style.width = cw + 'px'; view.style.height = ch + 'px';
+    const ctx = view.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.drawImage(st.canvas, 0, 0, cw, ch);
+    const pts = st.corners.map((p) => [p.x * scale, p.y * scale]);
+    const a = accent();
+    ctx.lineWidth = 2; ctx.strokeStyle = a; ctx.fillStyle = 'rgba(29,106,85,.12)';
+    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill(); ctx.stroke();
+    for (const [x, y] of pts) {
+      ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fillStyle = a; ctx.fill();
+    }
+  };
+  let drag = -1;
+  const pos = (e) => { const r = view.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale }; };
+  view.addEventListener('pointerdown', (e) => {
+    if (!st.corners) return;
+    const p = pos(e);
+    let best = -1, bd = 40 / scale;
+    st.corners.forEach((c, i) => { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = i; } });
+    if (best < 0) return;
+    drag = best;
+    view.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  view.addEventListener('pointermove', (e) => {
+    if (drag < 0) return;
+    const p = pos(e);
+    st.corners[drag] = { x: clamp(p.x, 0, st.canvas.width), y: clamp(p.y, 0, st.canvas.height) };
+    draw();
+  });
+  const endDrag = () => { if (drag >= 0) { drag = -1; st.corners = orderQuad(st.corners); draw(); } };
+  view.addEventListener('pointerup', endDrag);
+  view.addEventListener('pointercancel', endDrag);
+
+  const findCorners = () => {
+    const found = detectCorners(st.canvas, st.ref);
+    const W = st.canvas.width, H = st.canvas.height;
+    st.corners = found || orderQuad([{ x: W * 0.2, y: H * 0.2 }, { x: W * 0.8, y: H * 0.2 }, { x: W * 0.8, y: H * 0.8 }, { x: W * 0.2, y: H * 0.8 }]);
+    hint.textContent = (found ? 'Found the reference. Check the handles, then measure. '
+      : `Couldn’t find the ${PHOTO_REFS[st.ref].markers ? 'four markers' : 'edges of the ' + refNoun()}. Drag the handles into place. `) + refHint();
+  };
+  const next = async () => {
+    if (st.busy || st.canvas) return;
+    const file = st.queue.shift();
+    if (!file) { status.textContent = ''; return; }
+    st.busy = true;
+    status.textContent = 'Opening photo…';
+    try {
+      st.canvas = await loadPhoto(file);
+      findCorners();
+      stage.hidden = false;
+      status.textContent = st.queue.length ? `${st.queue.length} more photo${st.queue.length === 1 ? '' : 's'} waiting.` : '';
+      requestAnimationFrame(draw);
+    } catch (e) {
+      st.canvas = null;
+      err.textContent = e.message || 'That photo could not be opened.';
+      status.textContent = '';
+    }
+    st.busy = false;
+    if (!st.canvas) next();
+  };
+  const measure = () => {
+    if (!st.canvas) return;
+    measureBtn.disabled = true;
+    status.textContent = 'Measuring particles…';
+    err.textContent = '';
+    setTimeout(() => {
+      try {
+        const r = analyzePhoto(st.canvas, st.corners, st.ref);
+        if (!r.ds.length) throw new Error('No particles found. Check that the handles sit on the reference and the grounds are on white paper.');
+        f.photos.push({ stats: grindStats(r.ds), thumb: r.overlay.toDataURL('image/jpeg', 0.8), clumps: r.clumps, native: r.native, ref: st.ref, refLabel: PHOTO_REFS[st.ref].label });
+        st.canvas = null;
+        stage.hidden = true;
+        renderList();
+      } catch (e) { err.textContent = e.message || 'Measuring failed.'; }
+      measureBtn.disabled = false;
+      status.textContent = '';
+      next();
+    }, 30);
+  };
+  const renderList = () => list.replaceChildren(...f.photos.map((p, i) => {
+    const sp = spanOf(p.stats);
+    const warns = [];
+    if (p.stats.n < 100) warns.push('Under 100 particles, so the median will be noisy. Grind more coffee onto the paper.');
+    if (p.clumps) warns.push(`${p.clumps} clump${p.clumps === 1 ? '' : 's'} over 5 mm skipped. Spread the grounds so they don’t touch.`);
+    if (p.native < 8) warns.push(`Low resolution (${Math.round(1000 / p.native)} µm per pixel), so fine particles are missed. Fill more of the frame with the reference.`);
+    return h('div', { class: 'ck-group' },
+      h('div', { class: 'ph-row' },
+        h('img', { class: 'ph-thumb', src: p.thumb, alt: `Photo ${i + 1}: measured particles in green, skipped ones in red` }),
+        h('div', { class: 'stack', style: 'gap:4px' },
+          h('b', {}, `Photo ${i + 1}`),
+          h('div', { class: 'small mono' }, `${p.stats.n} particles · D50 ${fmtUm(p.stats.d50)}${sp != null ? ` · span ${sp.toFixed(2)}` : ''}`),
+          h('button', { class: 'link-btn', type: 'button', style: 'align-self:flex-start', onclick: () => { f.photos.splice(i, 1); renderList(); } }, 'Remove'))),
+      warns.map((w) => h('div', { class: 'warn' }, w)));
+  }));
+  const addFiles = (files) => {
+    st.queue.push(...[...files].filter((x) => /^image\//.test(x.type) || /\.(jpe?g|png|webp|heic)$/i.test(x.name)));
+    next();
+  };
+  const fileIn = (id, extra) => h('input', Object.assign({ type: 'file', id, accept: 'image/*', onchange: (e) => { addFiles(e.target.files); e.target.value = ''; } }, extra));
+  const a = (href, txt) => h('a', { href, target: '_blank', rel: 'noopener' }, txt);
+  const mmIn = (id, key, label) => Field(label, h('input', {
+    class: 'input', id, inputmode: 'decimal', value: String(cust[key]),
+    oninput: (e) => { const v = num(e.target.value); if (v > 10) { cust[key] = v; setCustom(); state.settings.photoCustom = { w: cust.w, h: cust.h }; persistSettingsSoon(); } }
+  }), id);
+  const customRow = h('div', { class: 'grid2', hidden: st.ref !== 'custom' }, mmIn('ph-cw', 'w', 'Width (mm)'), mmIn('ph-ch', 'h', 'Height (mm)'));
+  return h('div', { class: 'stack', style: 'gap:12px' },
+    Field('Scale reference', Select('ph-ref', Object.keys(PHOTO_REFS).map((k) => ({ value: k, label: k === 'custom' ? 'Custom rectangle' : PHOTO_REFS[k].label })), st.ref, (v) => {
+      st.ref = v; state.settings.photoRef = v; persistSettingsSoon();
+      customRow.hidden = v !== 'custom';
+      if (st.canvas) { findCorners(); draw(); }
+    }, 'Scale reference'), 'ph-ref'),
+    customRow,
+    Field('Grind setting', h('input', { class: 'input', id: 'ph-set', inputmode: 'decimal', oninput: (e) => { f.photoSetting = num(e.target.value); } }), 'ph-set', 'Every photo here is saved at this setting.'),
+    h('div', { class: 'btn-row' },
+      h('label', { class: 'btn btn-primary file-label', for: 'ph-cam' }, 'Take photo', fileIn('ph-cam', { capture: 'environment' })),
+      h('label', { class: 'btn btn-secondary file-label', for: 'ph-pick' }, 'Choose photos', fileIn('ph-pick', { multiple: true }))),
+    status, stage, list,
+    h('details', { class: 'method' },
+      h('summary', {}, 'Photo tips'),
+      h('p', {}, 'Grind one bean onto white paper and brush the grounds apart so particles don’t touch. Shoot straight down in even light with no shadows; a flash helps. Fill the frame with the paper, or with the four markers, and keep all four corners in view. Take 2–4 photos per setting to see how repeatable it is.'),
+      h('p', {}, 'A whole sheet of paper gives about 75 µm per pixel on a 12 MP phone, so particles under about 300 µm are missed and small ones read undersized. A smaller reference photographed closer sees much more detail.'),
+      h('p', {}, 'Sticky note: a standard 76 mm (3 in) square gives about 25 µm per pixel when it fills the frame. Use a plain, light-coloured note (yellow is fine), press it flat or tape down the curling edge, and stick it on a darker surface so its edges stand out. Keep the grounds on the note and away from its edges. For any other rectangle, such as an index card, measure it with a ruler and choose Custom rectangle.'),
+      h('p', {}, 'Marker sheet: print the ',
+        a('https://github.com/jantielens/coffee-grind-size-analyzer/blob/main/reference-sheet.pdf', 'marker sheet'),
+        ' from the phone grind analyzer project at 100% scale. It works on any background, at about 30 µm per pixel.')));
+}
+
+function openCheckForm() {
+  const lastG = grinderById(state.settings.lastGrinderId) ? state.settings.lastGrinderId : state.grinders[0].id;
+  const f = { grinderId: lastG, beanId: '', mode: 'photo', photoSetting: null, groups: [], tool: null, setting: null, d50: null, d10: null, d90: null, notes: '' };
+  const err = h('div', { class: 'form-err', role: 'alert' });
+  const preview = h('div', { class: 'stack', style: 'gap:8px' });
+  const csvBox = h('textarea', { class: 'json-box', id: 'ck-csv', rows: 4, placeholder: 'Paste the particle CSV here, or choose a file' });
+  const parse = () => {
+    err.textContent = '';
+    f.groups = [];
+    preview.replaceChildren();
+    const txt = csvBox.value.trim();
+    if (!txt) return;
+    try {
+      const res = particleGroups(txt);
+      f.tool = res.tool;
+      f.groups = res.groups.filter((gr) => gr.ds.length).map((gr) => ({ label: gr.label, setting: gr.setting, stats: grindStats(gr.ds) }));
+      if (!f.groups.length) throw new Error('No particles found in that file.');
+    } catch (e) { err.textContent = e.message; return; }
+    preview.append(
+      h('p', { class: 'note' }, `Read ${f.groups.length} photo${f.groups.length === 1 ? '' : 's'} from ${f.tool}.`),
+      ...f.groups.map((gr, i) => {
+        const sp = spanOf(gr.stats);
+        return h('div', { class: 'ck-group' },
+          h('div', { class: 'small mono' }, [gr.label, `${gr.stats.n} particles`, `D50 ${fmtUm(gr.stats.d50)}`, sp != null ? `span ${sp.toFixed(2)}` : null].filter(Boolean).join(' · ')),
+          gr.stats.n < 100 ? h('div', { class: 'warn' }, 'Under 100 particles, so the median will be noisy. Grind more coffee onto the paper or add another photo.') : null,
+          Field('Grind setting', h('input', { class: 'input', id: 'ck-set-' + i, inputmode: 'decimal', value: gr.setting != null ? String(gr.setting) : '', oninput: (e) => { gr.setting = num(e.target.value); } }), 'ck-set-' + i));
+      }));
+  };
+  csvBox.addEventListener('change', parse);
+  const fileInput = h('input', {
+    type: 'file', id: 'ck-file', accept: '.csv,text/csv',
+    onchange: (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const rd = new FileReader();
+      rd.onload = () => { csvBox.value = String(rd.result || ''); parse(); };
+      rd.onerror = () => { err.textContent = 'Could not read that file.'; };
+      rd.readAsText(file);
+    }
+  });
+  const csvPane = h('div', { class: 'stack', style: 'gap:10px', hidden: true },
+    h('label', { class: 'btn btn-secondary file-label', for: 'ck-file' }, 'Choose a particle CSV', fileInput),
+    csvBox,
+    h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: parse }, 'Read pasted CSV'),
+    preview);
+  const numIn = (id, key, ph) => h('input', { class: 'input', id, inputmode: 'decimal', placeholder: ph || '', oninput: (e) => { f[key] = num(e.target.value); } });
+  const manPane = h('div', { class: 'stack', style: 'gap:10px', hidden: true },
+    h('div', { class: 'grid2' },
+      Field('Grind setting', numIn('ck-mset', 'setting'), 'ck-mset'),
+      Field('Median D50 (µm)', numIn('ck-d50', 'd50', 'e.g. 820'), 'ck-d50')),
+    h('div', { class: 'grid2' },
+      Field('D10 (µm)', numIn('ck-d10', 'd10', 'Optional'), 'ck-d10'),
+      Field('D90 (µm)', numIn('ck-d90', 'd90', 'Optional'), 'ck-d90')),
+    h('p', { class: 'note' }, 'For sizes measured another way. Use volume-weighted figures if your tool offers them, and the same tool for every grinder.'));
+  const photoPane = PhotoPane(f, err);
+  const beanOpts = [{ value: '', label: 'Not recorded' }, ...state.beans.filter((b) => b.status !== 'finished').map((b) => ({ value: b.id, label: b.name }))];
+  const body = [
+    h('div', { class: 'grid2' },
+      Field('Grinder', Select('ck-grinder', state.grinders.map((g) => ({ value: g.id, label: g.name })), f.grinderId, (v) => { f.grinderId = v; }, 'Grinder'), 'ck-grinder'),
+      Field('Bean', Select('ck-bean', beanOpts, f.beanId, (v) => { f.beanId = v; }, 'Bean'), 'ck-bean')),
+    SegLive([{ value: 'photo', label: 'Photo' }, { value: 'csv', label: 'Particle CSV' }, { value: 'manual', label: 'Enter sizes' }], () => f.mode, (v) => {
+      f.mode = v; photoPane.hidden = v !== 'photo'; csvPane.hidden = v !== 'csv'; manPane.hidden = v !== 'manual'; err.textContent = '';
+    }, 'Input'),
+    photoPane, csvPane, manPane,
+    Field('Notes', h('textarea', { id: 'ck-notes', rows: 2, placeholder: 'Lighting, burrs, anything unusual', oninput: (e) => { f.notes = e.target.value; } }), 'ck-notes'),
+    err
+  ];
+  const save = async () => {
+    if (!grinderById(f.grinderId)) { err.textContent = 'Pick a grinder.'; return; }
+    const now = Date.now();
+    const base = { grinderId: f.grinderId, beanId: f.beanId || null, notes: (f.notes || '').trim(), ts: now, updatedAt: now };
+    let recs;
+    if (f.mode === 'photo') {
+      if (!f.photos.length) { err.textContent = 'Take or choose a photo and measure it first.'; return; }
+      if (f.photoSetting == null) { err.textContent = 'Enter the grind setting.'; return; }
+      recs = f.photos.map((p, i) => Object.assign({ id: uid(), source: 'in-app photo', setting: f.photoSetting, label: `Photo ${i + 1} · ${p.refLabel}` }, base, p.stats));
+    } else if (f.mode === 'csv') {
+      if (!f.groups.length) { err.textContent = 'Choose or paste a particle CSV first.'; return; }
+      if (f.groups.some((gr) => gr.setting == null)) { err.textContent = 'Enter the grind setting for each photo.'; return; }
+      recs = f.groups.map((gr) => Object.assign({ id: uid(), source: f.tool, setting: gr.setting, label: gr.label || '' }, base, gr.stats));
+    } else {
+      if (f.setting == null || !(f.d50 > 0)) { err.textContent = 'Enter the grind setting and the median size.'; return; }
+      if ((f.d10 && f.d10 >= f.d50) || (f.d90 && f.d90 <= f.d50)) { err.textContent = 'D10 must be below the median and D90 above it.'; return; }
+      recs = [Object.assign({
+        id: uid(), source: 'manual', label: '', setting: f.setting, n: null, d50: Math.round(f.d50),
+        d10: f.d10 ? Math.round(f.d10) : null, d90: f.d90 ? Math.round(f.d90) : null, fines: null, boulders: null, hist: null
+      }, base)];
+    }
+    state.checks.push(...recs);
+    const shown = recs.filter((r) => r.hist).map((r) => r.id);
+    if (shown.length) ui.gc.cmp = [...shown, ...ui.gc.cmp.filter((id) => id && !shown.includes(id)), '', '', ''].slice(0, 3);
+    await persist('checks');
+    closeSheet(true);
+    render();
+    toast(`${recs.length} grind check${recs.length === 1 ? '' : 's'} saved.`);
+  };
+  openSheet('Add grind check', body, [
+    h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => closeSheet() }, 'Cancel'),
+    h('button', { class: 'btn btn-primary', type: 'button', onclick: save }, 'Save check')
+  ]);
+}
+
+/* ---------- Grind charts (drawn after render, at the container's width) ---------- */
+function chartTip(wrap) {
+  const tip = h('div', { class: 'tip', hidden: true });
+  wrap.append(tip);
+  return {
+    show(cx, W, kids) {
+      tip.replaceChildren(...kids.filter(Boolean));
+      tip.hidden = false;
+      const tw = tip.offsetWidth;
+      tip.style.left = Math.max(0, cx + 12 + tw > W ? cx - 12 - tw : cx + 12) + 'px';
+    },
+    hide() { tip.hidden = true; }
+  };
+}
+
+function drawCalChart(wrap, g) {
+  if (!g) return;
+  const cv = grinderCurve(g), pts = cv.pts;
+  const W = Math.max(260, wrap.clientWidth || 320), H = 170, pl = 44, pr = 12, pt = 20, pb = 24;
+  const iw = W - pl - pr, ih = H - pt - pb;
+  const step = g.step > 0 ? g.step : 1;
+  let lo, hi;
+  if (cv.ref) { lo = cv.ref.min; hi = cv.ref.max; }
+  else { lo = pts[0].s; hi = pts[pts.length - 1].s; const pad = (hi - lo) * 0.15 || step * 2; lo -= pad; hi += pad; }
+  if (pts.length) { lo = Math.min(lo, pts[0].s); hi = Math.max(hi, pts[pts.length - 1].s); }
+  const line = cv.f ? Array.from({ length: 61 }, (_, i) => { const s = lo + (hi - lo) * i / 60; return [s, Math.max(0, cv.f(s))]; }) : [];
+  const ymax = Math.max(100, ...line.map((p) => p[1]), ...pts.map((p) => p.um));
+  const ticks = niceTicks(ymax, true), top = ticks[ticks.length - 1];
+  const x = (s) => pl + (s - lo) / (hi - lo) * iw, y = (u) => pt + ih - (u / top) * ih;
+  let s = `<text class="c-axis" x="${pl - 6}" y="11" text-anchor="end">µm</text>`;
+  for (const t of ticks) {
+    s += `<line class="${t === 0 ? 'c-base' : 'c-grid'}" x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}"/>`;
+    s += `<text class="c-axis" x="${pl - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
+  }
+  [lo, (lo + hi) / 2, hi].forEach((v, i) => {
+    s += `<text class="c-axis" x="${x(v)}" y="${H - 6}" text-anchor="${['start', 'middle', 'end'][i]}">${i === 1 ? 'setting ' : ''}${fmtNum(roundTo(v, step))}</text>`;
+  });
+  if (line.length) s += `<polyline class="c-line" points="${line.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')}"/>`;
+  let hits = '';
+  pts.forEach((p, i) => {
+    s += `<circle class="c-pt" cx="${x(p.s).toFixed(1)}" cy="${y(p.um).toFixed(1)}" r="5"/>`;
+    hits += `<circle class="c-hit" data-i="${i}" cx="${x(p.s).toFixed(1)}" cy="${y(p.um).toFixed(1)}" r="16"/>`;
+  });
+  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Median particle size by grind setting, ${pts.length} measured setting${pts.length === 1 ? '' : 's'}">${s}${hits}</svg>`;
+  const tip = chartTip(wrap);
+  const show = (ev) => {
+    const t = ev.target.closest && ev.target.closest('[data-i]');
+    if (!t) { tip.hide(); return; }
+    const p = pts[+t.dataset.i];
+    tip.show(x(p.s), W, [h('b', {}, `Setting ${fmtNum(p.s)}`),
+      h('div', { class: 'tip-row' }, 'Measured D50', h('span', { class: 'v' }, fmtUm(p.um))),
+      cv.f ? h('div', { class: 'tip-row' }, 'Curve', h('span', { class: 'v' }, fmtUm(cv.f(p.s)))) : null,
+      h('div', { class: 'tip-row' }, 'Checks', h('span', { class: 'v' }, String(p.n) + (p.cv != null ? ` · ±${fmt1(p.cv)}%` : '')))]);
+  };
+  wrap.addEventListener('pointermove', show);
+  wrap.addEventListener('pointerdown', show);
+  wrap.addEventListener('pointerleave', () => tip.hide());
+}
+
+function drawDistChart(wrap) {
+  const sel = compareSelection();
+  if (!sel.length) return;
+  const W = Math.max(260, wrap.clientWidth || 320), H = 200, pl = 36, pr = 14, pt = 20, pb = 24;
+  const iw = W - pl - pr, ih = H - pt - pb;
+  const L = Math.log(HIST_HI / HIST_LO);
+  const lx = (um) => pl + Math.log(um / HIST_LO) / L * iw;
+  const cx = (i) => lx(Math.sqrt(binEdge(i) * binEdge(i + 1)));
+  const ymax = Math.max(5, ...sel.flatMap((x) => x.c.hist));
+  const ticks = niceTicks(ymax, false), top = ticks[ticks.length - 1];
+  const y = (v) => pt + ih - (v / top) * ih;
+  let s = `<text class="c-axis" x="${pl - 6}" y="11" text-anchor="end">%</text>`;
+  for (const t of ticks) {
+    s += `<line class="${t === 0 ? 'c-base' : 'c-grid'}" x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}"/>`;
+    s += `<text class="c-axis" x="${pl - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
+  }
+  [100, 300, 1000, 3000].forEach((v, i, arr) => {
+    const last = i === arr.length - 1;
+    s += `<text class="c-axis" x="${lx(v)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : 'middle'}">${v}${last ? ' µm' : ''}</text>`;
+  });
+  sel.forEach(({ c, slot }) => {
+    s += `<polyline class="ln s${slot}" points="${c.hist.map((v, i) => `${cx(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/>`;
+  });
+  let hits = '';
+  for (let i = 0; i < HIST_BINS; i++) {
+    const x0 = lx(binEdge(i)), x1 = lx(binEdge(i + 1));
+    hits += `<rect class="c-hit" data-i="${i}" x="${x0}" y="0" width="${x1 - x0}" height="${H}"/>`;
+  }
+  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Particle size distribution by volume, ${sel.length} check${sel.length === 1 ? '' : 's'}, log size axis">${s}<line class="c-cross" x1="0" x2="0" y1="${pt}" y2="${pt + ih}" visibility="hidden"/>${hits}</svg>`;
+  const cross = wrap.querySelector('.c-cross');
+  const tip = chartTip(wrap);
+  const show = (ev) => {
+    const t = ev.target.closest && ev.target.closest('[data-i]');
+    if (!t) { tip.hide(); cross.setAttribute('visibility', 'hidden'); return; }
+    const i = +t.dataset.i, X = cx(i);
+    cross.setAttribute('x1', X); cross.setAttribute('x2', X); cross.setAttribute('visibility', 'visible');
+    tip.show(X, W, [h('b', {}, `${Math.round(binEdge(i))}–${Math.round(binEdge(i + 1))} µm`),
+      ...sel.map(({ c, slot }) => h('div', { class: 'tip-row' }, lineSwatch(slot), c.community ? c.name : checkLabel(c), h('span', { class: 'v' }, `${c.hist[i]}%`)))]);
+  };
+  wrap.addEventListener('pointermove', show);
+  wrap.addEventListener('pointerdown', show);
+  wrap.addEventListener('pointerleave', () => { tip.hide(); cross.setAttribute('visibility', 'hidden'); });
+}
+
+function drawGrindCharts() {
+  document.querySelectorAll('[data-cal]').forEach((el) => drawCalChart(el, grinderById(el.dataset.cal)));
+  const d = document.getElementById('dist-chart');
+  if (d) drawDistChart(d);
+}
 
 /* ---------- Settings ---------- */
 function ListRow(name, sub, onEdit, onDelete) {
@@ -2102,7 +3256,7 @@ function viewSettings() {
       h('div', { class: 'title-row' }, h('h2', { class: 'sec-title' }, 'Grinders'),
         h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: () => openGrinderForm(null) }, 'Add grinder')),
       state.grinders.length
-        ? h('div', { class: 'list' }, state.grinders.map((g) => ListRow(g.name, `Step ${g.step} · ${g.finerIsLower !== false ? 'lower number = finer' : 'higher number = finer'}`, () => openGrinderForm(g), () => deleteEquipment('grinders', g))))
+        ? h('div', { class: 'list' }, state.grinders.map((g) => ListRow(g.name, `Step ${g.step} · ${g.finerIsLower !== false ? 'lower number = finer' : 'higher number = finer'} · ${grinderStatusShort(g)}${refById(g.refModel) ? ' · ref: ' + refById(g.refModel).name : ''}`, () => openGrinderForm(g), () => deleteEquipment('grinders', g))))
         : h('p', { class: 'note' }, 'No grinders yet.')),
 
     h('section', { class: 'card' },
@@ -2133,7 +3287,7 @@ function viewSettings() {
     h('section', { class: 'card' },
       h('h2', { class: 'sec-title' }, 'Backup & move data'),
       h('p', { class: 'note' }, storageMsg),
-      h('p', { class: 'note mono' }, `${state.beans.length} beans · ${state.brews.length} brews · ${state.grinders.length} grinders · ${state.brewers.length} brewers`),
+      h('p', { class: 'note mono' }, `${state.beans.length} beans · ${state.brews.length} brews · ${state.grinders.length} grinders · ${state.brewers.length} brewers · ${state.checks.length} grind checks`),
       h('span', { class: 'lbl' }, 'Export'),
       h('div', { class: 'btn-row' },
         h('button', { class: 'btn btn-secondary', type: 'button', onclick: exportDownload }, 'Download JSON'),
@@ -2166,6 +3320,8 @@ function openGrinderForm(g) {
       h('div', { class: 'hint' }, 'The smallest change you make on this grinder. Suggestions move in multiples of it.')),
     h('div', { class: 'field' }, h('span', { class: 'lbl' }, 'Direction'),
       SegLive([{ value: true, label: 'Lower = finer' }, { value: false, label: 'Higher = finer' }], () => f.finerIsLower, (v) => { f.finerIsLower = v; }, 'Grind direction')),
+    Field('Reference model', Select('g-ref', [{ value: '', label: 'None' }, ...REF_MODELS.map((r) => ({ value: r.id, label: `${r.name} · ${r.unit}` }))], f.refModel || '', (v) => { f.refModel = v || null; }, 'Reference model'), 'g-ref',
+      'Optional. Shapes this grinder’s size curve between the settings you measure, and gives it a rough curve before you measure anything. Enter grind settings in the unit shown. Community estimates via Grist.'),
     err
   ];
   const save = async () => {
@@ -2216,12 +3372,14 @@ function openBrewerForm(b) {
 async function deleteEquipment(kind, item) {
   const key = kind === 'grinders' ? 'grinderId' : 'brewerId';
   const used = state.brews.filter((b) => b[key] === item.id).length;
-  const ok = await confirmDialog(`Delete "${item.name}"?${used ? ` ${used} saved brew${used === 1 ? '' : 's'} will keep their numbers but show no ${kind === 'grinders' ? 'grinder' : 'brewer'}.` : ''}`, 'Delete');
+  const nChecks = kind === 'grinders' ? state.checks.filter((c) => c.grinderId === item.id).length : 0;
+  const ok = await confirmDialog(`Delete "${item.name}"?${used ? ` ${used} saved brew${used === 1 ? '' : 's'} will keep their numbers but show no ${kind === 'grinders' ? 'grinder' : 'brewer'}.` : ''}${nChecks ? ` Its ${nChecks} grind check${nChecks === 1 ? '' : 's'} will be deleted.` : ''}`, 'Delete');
   if (!ok) return;
   state[kind] = state[kind].filter((x) => x.id !== item.id);
+  if (nChecks) state.checks = state.checks.filter((c) => c.grinderId !== item.id);
   if (ui.draft && ui.draft[key] === item.id) ui.draft[key] = null;
   if (state.settings.lastGrinderId === item.id) state.settings.lastGrinderId = null;
-  await persist(kind, 'settings');
+  await persist(kind, 'settings', ...(kind === 'grinders' ? ['checks'] : []));
   render();
 }
 
@@ -2411,7 +3569,7 @@ function viewCups() {
 function exportPayload() {
   return JSON.stringify({
     app: 'coffee-dial-in', version: 1, exportedAt: new Date().toISOString(),
-    beans: state.beans, grinders: state.grinders, brewers: state.brewers, brews: state.brews, settings: state.settings, cups: state.cups
+    beans: state.beans, grinders: state.grinders, brewers: state.brewers, brews: state.brews, checks: state.checks, settings: state.settings, cups: state.cups
   }, null, 2);
 }
 function exportDownload() {
@@ -2456,7 +3614,7 @@ async function doImport() {
   if (!txt) { toast('Paste JSON or choose a file first.', 'warn'); return; }
   let data;
   try { data = JSON.parse(txt); } catch (e) { toast('That text is not valid JSON.', 'warn'); return; }
-  const kinds = ['beans', 'grinders', 'brewers', 'brews'];
+  const kinds = ['beans', 'grinders', 'brewers', 'brews', 'checks'];
   const hasCups = !!(data && data.cups && typeof data.cups.days === 'object');
   if (!data || typeof data !== 'object' || (!kinds.some((k) => Array.isArray(data[k])) && !hasCups)) {
     toast('No beans, brews or equipment found in that JSON.', 'warn');
@@ -2548,7 +3706,7 @@ async function loadSampleData() {
 async function removeSampleData() {
   const ok = await confirmDialog('Remove all example beans, brews and equipment? Your own entries stay.', 'Remove examples');
   if (!ok) return;
-  for (const k of ['beans', 'grinders', 'brewers', 'brews']) state[k] = state[k].filter((x) => !x.sample);
+  for (const k of ['beans', 'grinders', 'brewers', 'brews', 'checks']) state[k] = state[k].filter((x) => !x.sample);
   if (!grinderById(state.settings.lastGrinderId)) state.settings.lastGrinderId = null;
   ui.draft = null; ui.result = null; ui.beanDetailId = null; ui.editingId = null;
   await persist(...COLLECTIONS);
@@ -2558,7 +3716,7 @@ async function removeSampleData() {
 async function clearAllData() {
   const ok = await confirmDialog(`Delete all ${state.beans.length} beans, ${state.brews.length} brews and your equipment from this browser? Export first if you want a backup.`, 'Delete everything');
   if (!ok) return;
-  state.beans = []; state.grinders = []; state.brewers = []; state.brews = [];
+  state.beans = []; state.grinders = []; state.brewers = []; state.brews = []; state.checks = [];
   state.settings = clone(DEFAULT_SETTINGS);
   ui.draft = null; ui.result = null; ui.beanDetailId = null; ui.editingId = null;
   await persist(...COLLECTIONS);
